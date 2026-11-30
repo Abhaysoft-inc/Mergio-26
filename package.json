@@ -1,5 +1,6 @@
 {
-  "name": "with-tailwind",
+  "name": "mergio",
+  "description": "A nationwide open-source initiative connecting developers, maintainers, and mentors.",
   "private": true,
   "scripts": {
     "build": "turbo run build",
