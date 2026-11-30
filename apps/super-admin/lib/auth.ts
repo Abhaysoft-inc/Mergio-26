@@ -25,6 +25,13 @@ export const auth = betterAuth({
     },
   },
 
+  // Must match apps/web/lib/auth.ts. Both apps refresh the same session; with Better Auth's
+  // defaults (7 days) a refresh from this app would cut everyone's 30-day session short.
+  session: {
+    expiresIn: 30 * 24 * 60 * 60,
+    updateAge: 24 * 60 * 60,
+  },
+
   user: {
     additionalFields: {
       githubLogin: { type: "string", required: false, input: false },

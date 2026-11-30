@@ -1,4 +1,4 @@
-# Deploying the backend
+# Deploying the backend and organizer console
 
 The Express backend (`apps/backend`: the API and the GitHub sync worker) runs in Docker on our
 VPS. The web app stays on Vercel. The VPS already has a reverse proxy (Nginx Proxy Manager)
@@ -37,6 +37,38 @@ Then:
    `api.mergio.in`, scheme `http`, forward hostname `mergio-backend`, port `4000`, Block
    Common Exploits on; SSL tab: request a new Let's Encrypt certificate, Force SSL, HTTP/2.
 3. Check `https://api.mergio.in/health` → `{"status":"ok","database":"connected"}`.
+
+## Organizer console (admin.mergio.in)
+
+`apps/super-admin` runs as a second container, `mergio-super-admin` (port 3002 on the proxy
+network), deployed together with the backend. It has **no sign-in of its own**: organizers sign
+in on mergio.in, and the console reads that session cookie. For that, the cookie must cover
+`.mergio.in`, and both apps must use the same `BETTER_AUTH_SECRET`.
+
+```
+Browser ─► admin.mergio.in ─► Nginx Proxy Manager ─► mergio-super-admin:3002 ─► production Postgres
+   │  (session cookie for .mergio.in, set when signing in on mergio.in)
+```
+
+Set it up in this order (`deploy.sh` refuses to run without the settings file):
+
+1. **Settings file**, on the server:
+   ```sh
+   cp /opt/mergio/src/deploy/super-admin.env.example /opt/mergio/super-admin.env
+   chmod 600 /opt/mergio/super-admin.env
+   nano /opt/mergio/super-admin.env   # DATABASE_URL, BETTER_AUTH_SECRET, ADMIN_GITHUB_LOGINS
+   ```
+2. **Web app (Vercel)**: set `AUTH_COOKIE_DOMAIN=.mergio.in` for Production and redeploy.
+   Everyone signs in once more afterwards (old cookies only cover mergio.in itself).
+3. **DNS**: an A record for `admin.mergio.in` pointing to the server's IP.
+4. **Deploy**: merge to main, or Actions → CI/CD → Run workflow.
+5. **Nginx Proxy Manager** → Proxy Hosts → Add: domain `admin.mergio.in`, scheme `http`, forward
+   hostname `mergio-super-admin`, port `3002`, Block Common Exploits on; SSL tab: new Let's
+   Encrypt certificate, Force SSL, HTTP/2.
+6. Sign in at `https://mergio.in`, then open `https://admin.mergio.in`.
+
+Access: anyone with `isAdmin`, or whose GitHub login is in `ADMIN_GITHUB_LOGINS` in the console's
+settings. Banned users are always refused.
 
 ## Updating: automatic
 
