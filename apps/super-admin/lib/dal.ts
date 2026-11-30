@@ -33,6 +33,10 @@ export async function requireAdmin() {
     isAdmin: boolean;
   };
 
+  // Banned people never get in, even if they still hold isAdmin.
+  const banned = await prisma.user.findUnique({ where: { id: user.id }, select: { bannedAt: true } });
+  if (banned?.bannedAt) redirect("/unauthorized");
+
   // 1. If session already has isAdmin, allow immediately
   if (user.isAdmin) return user;
 

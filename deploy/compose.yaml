@@ -1,7 +1,7 @@
-# The Mergio backend on a server, behind an existing reverse proxy (see README.md).
-# Deploys normally go through GitHub Actions and deploy.sh, which tag the images with the
-# commit (MERGIO_TAG). By hand:
-#   docker compose up -d --build            build and (re)start the backend
+# The Mergio backend and organizer console on a server, behind an existing reverse proxy (see
+# README.md). Deploys normally go through GitHub Actions and deploy.sh, which tag the images
+# with the commit (MERGIO_TAG). By hand:
+#   docker compose up -d --build            build and (re)start the backend and console
 #   docker compose run --rm migrate         `prisma migrate status` against the database
 #   docker compose run --rm migrate migrate deploy    apply pending migrations
 name: mergio
@@ -17,6 +17,22 @@ services:
     env_file: ${MERGIO_ENV_FILE:-/opt/mergio/backend.env}
     restart: unless-stopped
     # No host port: only the reverse proxy reaches it, on the shared network.
+    networks: [proxy]
+
+  # The organizer console (apps/super-admin), served at https://admin.mergio.in by the proxy.
+  # It has no sign-in of its own: it reads the session cookie that mergio.in sets for
+  # .mergio.in (AUTH_COOKIE_DOMAIN), so its auth secret must match the web app's.
+  super-admin:
+    build:
+      context: ..
+      dockerfile: apps/super-admin/Dockerfile
+      target: run
+      args:
+        NEXT_PUBLIC_WEB_URL: ${NEXT_PUBLIC_WEB_URL:-https://mergio.in}
+    image: mergio-super-admin:${MERGIO_TAG:-latest}
+    container_name: mergio-super-admin
+    env_file: ${MERGIO_ADMIN_ENV_FILE:-/opt/mergio/super-admin.env}
+    restart: unless-stopped
     networks: [proxy]
 
   # One-off Prisma commands. Uses the build stage, which has the Prisma CLI.

@@ -1,7 +1,7 @@
-# CI on every pull request and every push to main. After CI passes on main, the backend is
-# deployed to the VPS whenever the push changed it (or the database schema); it can also be
-# deployed by hand from the Actions tab: "CI/CD" → "Run workflow". The web app is deployed by
-# Vercel on its own. How the deploy works and its one-time setup: deploy/README.md.
+# CI on every pull request and every push to main. After CI passes on main, the backend and the
+# organizer console are deployed to the VPS whenever the push changed them (or the database
+# schema); they can also be deployed by hand from the Actions tab: "CI/CD" → "Run workflow".
+# The web app is deployed by Vercel on its own. How the deploy works and its one-time setup: deploy/README.md.
 name: CI/CD
 
 on:
@@ -67,10 +67,10 @@ jobs:
               fi
             done
             echo "Last successful backend deploy: ${deployed:-none found}"
-            # A push that touches only the web app doesn't redeploy the backend. Anything the
-            # backend image is built from counts, including packages/db (migrations).
+            # A push that touches only the web app doesn't redeploy. Anything the backend or
+            # console images are built from counts, including packages/db (migrations).
             if [ -n "$deployed" ] && git cat-file -e "$deployed^{commit}" 2>/dev/null &&
-              git diff --quiet "$deployed" HEAD -- apps/backend packages deploy .dockerignore \
+              git diff --quiet "$deployed" HEAD -- apps/backend apps/super-admin packages deploy .dockerignore \
                 package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json; then
               backend=false
             fi
@@ -106,7 +106,7 @@ jobs:
       - run: pnpm -r --if-present run test
 
   deploy:
-    name: Deploy the backend
+    name: Deploy the backend and console
     needs: check
     if: >-
       github.ref == 'refs/heads/main' &&

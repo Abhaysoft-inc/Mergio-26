@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Builds and starts one commit of the backend on the server. GitHub Actions runs it through
-# mergio-deploy, which has already checked the commit out. By hand, as root:
+# Builds and starts one commit of the backend and the organizer console on the server. GitHub
+# Actions runs it through mergio-deploy, which has already checked the commit out. By hand, as
+# root:
 #   cd /opt/mergio/src && git fetch && git checkout --detach <sha> && bash deploy/deploy.sh <sha>
 #
 # 1. Build the images, tagged with the commit (skipped if they already exist, e.g. a rollback).
 # 2. If migrations are pending: back up the database, then apply them.
-# 3. Start the new container and wait until /health reports the database connected.
-#    If it doesn't, start the previous image again and fail.
+# 3. Start both containers and wait until the backend's /health reports the database connected
+#    and the console answers. If either doesn't, start the previous images again and fail.
 #
 # Its output ends up in public GitHub Actions logs: never print secrets or container logs.
 set -euo pipefail
@@ -16,23 +17,37 @@ tag=${sha:0:12}
 cd "$(dirname "$0")"
 [ -f .env ] && { set -a; . ./.env; set +a; }
 env_file=${MERGIO_ENV_FILE:-/opt/mergio/backend.env}
+admin_env_file=${MERGIO_ADMIN_ENV_FILE:-/opt/mergio/super-admin.env}
 backups=/opt/mergio/backups
 export MERGIO_TAG=$tag
 
 step() { printf '\n==> %s\n' "$*"; }
 
-previous=$(docker inspect --format '{{.Config.Image}}' mergio-backend 2>/dev/null || true)
-case $previous in
-  "") previous_tag="" ;;
-  *:*) previous_tag=${previous##*:} ;;
-  *) previous_tag=latest ;;
-esac
+# Fail before building anything if the console's settings are missing (see README.md).
+[ -f "$admin_env_file" ] || { echo "Missing $admin_env_file (the console's settings)." >&2; exit 1; }
+# Without the web app's auth secret the console starts and looks healthy, but nobody can sign in.
+grep -qE '^BETTER_AUTH_SECRET=.+' "$admin_env_file" ||
+  { echo "BETTER_AUTH_SECRET is empty in $admin_env_file." >&2; exit 1; }
+
+# The image tag a container runs now ("" if it doesn't exist yet), for rolling back.
+running_tag() {
+  local image
+  image=$(docker inspect --format '{{.Config.Image}}' "$1" 2>/dev/null || true)
+  case $image in
+    "") echo "" ;;
+    *:*) echo "${image##*:}" ;;
+    *) echo latest ;;
+  esac
+}
+previous_tag=$(running_tag mergio-backend)
+previous_admin_tag=$(running_tag mergio-super-admin)
 
 step "Building $tag"
-if docker image inspect "mergio-backend:$tag" "mergio-backend-tools:$tag" >/dev/null 2>&1; then
+if docker image inspect "mergio-backend:$tag" "mergio-backend-tools:$tag" "mergio-super-admin:$tag" \
+  >/dev/null 2>&1; then
   echo "Images for $tag already exist; not rebuilding."
 else
-  docker compose --profile tools build backend migrate
+  docker compose --profile tools build backend migrate super-admin
 fi
 
 step "Checking migrations"
@@ -70,12 +85,17 @@ else
 fi
 
 step "Starting $tag"
-docker compose up -d --no-build backend
+docker compose up -d --no-build backend super-admin
+
+backend_ok() {
+  docker exec mergio-backend wget -qO- http://127.0.0.1:4000/health 2>/dev/null |
+    grep -q '"database":"connected"'
+}
+admin_ok() { docker exec mergio-super-admin wget -qO- http://127.0.0.1:3002/login >/dev/null 2>&1; }
 
 healthy=false
 for _ in $(seq 1 45); do
-  if docker exec mergio-backend wget -qO- http://127.0.0.1:4000/health 2>/dev/null |
-    grep -q '"database":"connected"'; then
+  if backend_ok && admin_ok; then
     healthy=true
     break
   fi
@@ -83,11 +103,23 @@ for _ in $(seq 1 45); do
 done
 
 if ! $healthy; then
-  docker logs --tail 200 mergio-backend >/opt/mergio/last-failed-deploy.log 2>&1 || true
-  echo "$tag did not become healthy. Its logs are in /opt/mergio/last-failed-deploy.log on the server." >&2
+  {
+    echo "== mergio-backend"; docker logs --tail 150 mergio-backend 2>&1
+    echo "== mergio-super-admin"; docker logs --tail 150 mergio-super-admin 2>&1
+  } >/opt/mergio/last-failed-deploy.log || true
+  echo "$tag did not become healthy (backend: $(backend_ok && echo ok || echo failing)," \
+    "console: $(admin_ok && echo ok || echo failing))." \
+    "Logs are in /opt/mergio/last-failed-deploy.log on the server." >&2
   if [ -n "$previous_tag" ] && [ "$previous_tag" != "$tag" ]; then
-    step "Rolling back to $previous_tag"
+    step "Rolling back the backend to $previous_tag"
     MERGIO_TAG=$previous_tag docker compose up -d --no-build backend
+  fi
+  if [ -n "$previous_admin_tag" ] && [ "$previous_admin_tag" != "$tag" ]; then
+    step "Rolling back the console to $previous_admin_tag"
+    MERGIO_TAG=$previous_admin_tag docker compose up -d --no-build super-admin
+  elif [ -z "$previous_admin_tag" ]; then
+    # First deploy of the console: nothing to go back to, so don't leave a broken one running.
+    docker compose rm -sf super-admin >/dev/null 2>&1 || true
   fi
   exit 1
 fi
@@ -95,10 +127,12 @@ echo "$tag is healthy."
 echo "$(date -u +%FT%TZ) $sha" >>/opt/mergio/deploys.log
 
 step "Cleaning up"
-# Keep the 3 newest backend images (instant rollback) and only the current tools image
-# (it is only needed for migrations, and is twice the size). Images in use are never removed.
-docker images mergio-backend --format '{{.Tag}}' | grep -vxF -e "$tag" -e latest | tail -n +3 |
-  sed 's/^/mergio-backend:/' | xargs -r docker image rm >/dev/null 2>&1 || true
+# Keep the 3 newest backend and console images (instant rollback) and only the current tools
+# image (it is only needed for migrations, and is twice the size). Images in use are never removed.
+for image in mergio-backend mergio-super-admin; do
+  docker images "$image" --format '{{.Tag}}' | grep -vxF -e "$tag" -e latest | tail -n +3 |
+    sed "s/^/$image:/" | xargs -r docker image rm >/dev/null 2>&1 || true
+done
 docker images mergio-backend-tools --format '{{.Tag}}' | grep -vxF "$tag" |
   sed 's/^/mergio-backend-tools:/' | xargs -r docker image rm >/dev/null 2>&1 || true
 docker image prune -f >/dev/null
