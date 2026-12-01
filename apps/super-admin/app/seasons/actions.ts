@@ -219,6 +219,10 @@ export async function createEvent(seasonId: string, formData: FormData) {
 
   const { name, description, startsAt, endsAt, isActive, config } = parsed.data;
 
+  if (endsAt < startsAt) {
+    return { error: { endsAt: ["End date must be on or after the start date."] } };
+  }
+
   const slug = toSlug(name);
   if (!slug) {
     return { error: { name: ["Event name must contain alphanumeric characters."] } };
@@ -248,8 +252,8 @@ export async function createEvent(seasonId: string, formData: FormData) {
         name,
         slug,
         description,
-        startsAt: new Date(startsAt),
-        endsAt: new Date(endsAt),
+        startsAt: istDayStart(startsAt),
+        endsAt: new Date(istDayStart(addDays(endsAt, 1)).getTime() - 1),
         isActive: isActive ?? false,
         config: parsedConfig,
       },
@@ -284,6 +288,9 @@ export async function updateEvent(eventId: string, formData: FormData) {
     config: formData.get("config") as string,
   });
   if (!parsed.success) return { error: parsed.error.flatten().fieldErrors };
+  if (parsed.data.endsAt < parsed.data.startsAt) {
+    return { error: { endsAt: ["End date must be on or after the start date."] } };
+  }
 
   const before = await prisma.event.findUniqueOrThrow({ where: { id: eventId } });
 
@@ -303,8 +310,8 @@ export async function updateEvent(eventId: string, formData: FormData) {
       data: {
         name: parsed.data.name,
         description: parsed.data.description,
-        startsAt: new Date(parsed.data.startsAt),
-        endsAt: new Date(parsed.data.endsAt),
+        startsAt: istDayStart(parsed.data.startsAt),
+        endsAt: new Date(istDayStart(addDays(parsed.data.endsAt, 1)).getTime() - 1),
         isActive: parsed.data.isActive ?? false,
         config: parsedConfig,
       },
