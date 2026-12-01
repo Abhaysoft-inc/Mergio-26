@@ -14,6 +14,8 @@ export async function approveRegistration(registrationId: string) {
     where: { id: registrationId },
     include: { user: { select: { id: true, name: true, email: true } } },
   });
+  // Only mentor/maintainer registrations are reviewed (same as reviewParticipant); repeats are no-ops.
+  if (registration.role === "CONTRIBUTOR" || registration.status === "APPROVED") return;
 
   const roleName = registration.role === "MENTOR" ? "mentor" : "maintainer";
   const webUrl = process.env.NEXT_PUBLIC_WEB_URL || "https://mergio.in";
@@ -27,14 +29,16 @@ export async function approveRegistration(registrationId: string) {
   }`;
 
   const emailId = await prisma.$transaction(async (tx) => {
-    await tx.registration.update({
-      where: { id: registrationId },
+    // Conditional update so two admins clicking at once send only one email.
+    const changed = await tx.registration.updateMany({
+      where: { id: registrationId, status: { not: "APPROVED" } },
       data: {
         status: "APPROVED",
         reviewedAt: new Date(),
         reviewedById: admin.id,
       },
     });
+    if (changed.count === 0) return null;
 
     return queueEmail(tx, {
       toEmail: registration.user.email,
@@ -46,6 +50,7 @@ export async function approveRegistration(registrationId: string) {
     });
   });
 
+  if (!emailId) return;
   deliverAfterResponse([emailId]);
 
   // If mentor, trigger repo access check and user rescore via scoring queue
@@ -82,6 +87,8 @@ export async function rejectRegistration(registrationId: string) {
     where: { id: registrationId },
     include: { user: { select: { id: true, name: true, email: true } } },
   });
+  // Only mentor/maintainer registrations are reviewed (same as reviewParticipant); repeats are no-ops.
+  if (registration.role === "CONTRIBUTOR" || registration.status === "REJECTED") return;
 
   const roleName = registration.role === "MENTOR" ? "mentor" : "maintainer";
   const webUrl = process.env.NEXT_PUBLIC_WEB_URL || "https://mergio.in";
@@ -100,14 +107,16 @@ export async function rejectRegistration(registrationId: string) {
   }
 
   const emailId = await prisma.$transaction(async (tx) => {
-    await tx.registration.update({
-      where: { id: registrationId },
+    // Conditional update so two admins clicking at once send only one email.
+    const changed = await tx.registration.updateMany({
+      where: { id: registrationId, status: { not: "REJECTED" } },
       data: {
         status: "REJECTED",
         reviewedAt: new Date(),
         reviewedById: admin.id,
       },
     });
+    if (changed.count === 0) return null;
 
     // Revoke any project mentor attachments
     if (registration.role === "MENTOR" && affectedProjects.length > 0) {
@@ -127,6 +136,7 @@ export async function rejectRegistration(registrationId: string) {
     });
   });
 
+  if (!emailId) return;
   deliverAfterResponse([emailId]);
 
   // If mentor, trigger revocation of access and rescore
