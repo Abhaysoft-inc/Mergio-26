@@ -31,5 +31,10 @@ export function istWeekKey(date: Date): string {
   return istDay(istWeekStart(date));
 }
 
+/** The hour of the day (0–23) in IST for `date`. */
+export function istHour(date: Date): number {
+  return new Date(date.getTime() + IST_OFFSET_MS).getUTCHours();
+}
+
 export const HOUR_MS = 3_600_000;
 export { DAY_MS };
