@@ -15,16 +15,19 @@ interface EventFormProps {
   };
 }
 
+function toIstDay(val?: Date | string | null): string {
+  if (!val) return "";
+  const d = new Date(val);
+  if (isNaN(d.getTime())) return "";
+  return new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+}
+
 export function EventForm({ action, defaultValues }: EventFormProps) {
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
 
-  const defaultStart = defaultValues?.startsAt
-    ? new Date(defaultValues.startsAt).toISOString().split("T")[0]
-    : "";
-  const defaultEnd = defaultValues?.endsAt
-    ? new Date(defaultValues.endsAt).toISOString().split("T")[0]
-    : "";
+  const defaultStart = toIstDay(defaultValues?.startsAt);
+  const defaultEnd = toIstDay(defaultValues?.endsAt);
   const defaultConfigStr = defaultValues?.config
     ? JSON.stringify(defaultValues.config, null, 2)
     : "{\n  \"multiplier\": 1.5\n}";
