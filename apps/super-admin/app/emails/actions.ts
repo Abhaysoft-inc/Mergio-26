@@ -91,6 +91,7 @@ export async function createAnnouncementAction() {
   const admin = await requireAdmin();
   const announcement = await prisma.announcement.create({
     data: {
+      kind: "EMAIL_CAMPAIGN",
       subject: "",
       body: "Hi {{firstName}},\n\n\n\nThe Mergio team",
       audience: "EVERYONE",
@@ -113,7 +114,10 @@ export async function saveAnnouncementAction(id: string, _prev: FormState, formD
   await requireAdmin();
   const parsed = readAnnouncement(formData);
   if (!parsed.success) return { error: firstIssue(parsed.error) };
-  const { count } = await prisma.announcement.updateMany({ where: { id, status: "DRAFT" }, data: parsed.data });
+  const { count } = await prisma.announcement.updateMany({
+    where: { id, kind: "EMAIL_CAMPAIGN", status: "DRAFT" },
+    data: parsed.data,
+  });
   if (count === 0) return { error: "Only drafts can be edited." };
   revalidatePath("/emails/announcements", "layout");
   return { done: "Draft saved." };
@@ -145,7 +149,10 @@ export async function sendAnnouncementAction(id: string, _prev: FormState, formD
   const admin = await requireAdmin();
   const parsed = readAnnouncement(formData);
   if (!parsed.success) return { error: firstIssue(parsed.error) };
-  const { count } = await prisma.announcement.updateMany({ where: { id, status: "DRAFT" }, data: parsed.data });
+  const { count } = await prisma.announcement.updateMany({
+    where: { id, kind: "EMAIL_CAMPAIGN", status: "DRAFT" },
+    data: parsed.data,
+  });
   if (count === 0) return { error: "This announcement was already sent." };
   const result = await sendAnnouncement(admin, id);
   revalidatePath("/emails", "layout");
@@ -156,7 +163,7 @@ export async function sendAnnouncementAction(id: string, _prev: FormState, formD
 
 export async function deleteAnnouncementAction(id: string) {
   await requireAdmin();
-  await prisma.announcement.deleteMany({ where: { id, status: "DRAFT" } });
+  await prisma.announcement.deleteMany({ where: { id, kind: "EMAIL_CAMPAIGN", status: "DRAFT" } });
   redirect("/emails/announcements");
 }
 

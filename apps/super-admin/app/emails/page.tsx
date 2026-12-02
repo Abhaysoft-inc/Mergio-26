@@ -74,10 +74,11 @@ export default async function EmailOutboxPage({
         </p>
       )}
 
-      <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-6">
         {[
           ["Sent (24 h)", `${stats.sentToday} / ${stats.dailyLimit}`],
           ["Waiting", stats.pending],
+          ["Sending", stats.sending],
           ["Sent", stats.sent],
           ["Failed", stats.failed],
           ["Cancelled", stats.cancelled],

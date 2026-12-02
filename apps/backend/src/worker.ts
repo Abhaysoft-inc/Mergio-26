@@ -10,6 +10,8 @@ import {
 } from "@repo/scoring/server";
 import { env, githubAppConfigured } from "./env";
 import { NotConfiguredError, RateLimitError } from "./github/client";
+import { processScheduledAnnouncements } from "./notifications/announcement-scheduler";
+import { runWeeklyDigestTick } from "./notifications/weekly-digest";
 import { awardBadgesForSeason, syncBadgeDefinitions } from "./scoring/badges";
 import { deliverDueEmails, emailConfigured } from "@repo/email/server";
 import { scorePullRequest } from "./scoring/score-pr";
@@ -21,7 +23,7 @@ import { needsGitHub, runJob } from "./sync/run-job";
 const IDLE_MS = 1_000;
 const ERROR_BACKOFF_MS = 5_000;
 const TICK_MS = 60_000;
-// How often the email loop looks for due emails.
+// How often scheduled announcements and the email outbox are processed.
 const EMAIL_TICK_MS = 15_000;
 /** Nightly reconciliation runs at the first tick after this IST hour. */
 const NIGHTLY_IST_HOUR = 3;
@@ -181,12 +183,16 @@ async function nightly(now: Date) {
   await prisma.verification.deleteMany({
     where: { identifier: { startsWith: "mergio:nightly:" }, expiresAt: { lt: now } },
   });
+  await prisma.verification.deleteMany({
+    where: { identifier: { startsWith: "mergio:weekly-digest:" }, expiresAt: { lt: now } },
+  });
   console.log(`Nightly reconciliation queued for ${repos.length} repos`);
 }
 
 export function startWorker() {
   let stopping = false;
   let lastNightly: string | null = null;
+  let lastWeeklyDigestWeek: string | null = null;
   // Look back a day on start, in case the worker was down at midnight.
   let deferredCheckedAt = new Date(Date.now() - DEFERRED_POINTS_LOOKBACK_MS);
 
@@ -194,6 +200,9 @@ export function startWorker() {
     console.warn(
       "GitHub App not configured (GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY): GitHub sync jobs wait until it is.",
     );
+  }
+  if (!emailConfigured()) {
+    console.warn("RESEND_API_KEY not set: emails stay queued until it is.");
   }
 
   void syncBadgeDefinitions().catch((error) => console.error("Badge definition sync failed", error));
@@ -214,6 +223,13 @@ export function startWorker() {
         // Only one process runs it, once a day, however often workers restart.
         if (await claimNightly(now)) await nightly(now);
       }
+      const digestTick = await runWeeklyDigestTick(now, lastWeeklyDigestWeek);
+      lastWeeklyDigestWeek = digestTick.cachedWeekKey;
+      if (digestTick.summary && digestTick.summary.queued > 0) {
+        console.log(
+          `Weekly digest ${digestTick.summary.weekKey}: queued ${digestTick.summary.queued} email(s) (skippedEmpty=${digestTick.summary.skippedEmpty}, muted=${digestTick.summary.muted})`,
+        );
+      }
     } catch (error) {
       console.error("Worker tick failed", error);
     }
@@ -221,13 +237,19 @@ export function startWorker() {
   void tick();
   const timer = setInterval(() => void tick(), TICK_MS);
 
-  // Email outbox: retries what the web app couldn't send, and sends announcements and invitations
-  // in batches within the daily allowance. A pass is skipped while the previous one still runs.
-  if (!emailConfigured()) console.warn("RESEND_API_KEY not set: emails stay queued until it is.");
+  // Publish due scheduled announcements before draining the email outbox so scheduled blasts go
+  // out on cadence without competing loops or stalling behind rate-limited GitHub sync jobs.
   let emailPass: Promise<unknown> | null = null;
   const emailTimer = setInterval(() => {
     if (stopping || emailPass) return;
-    emailPass = deliverDueEmails()
+    emailPass = (async () => {
+      try {
+        await processScheduledAnnouncements();
+      } catch (error) {
+        console.error("Scheduled announcement pass failed", error);
+      }
+      return deliverDueEmails();
+    })()
       .catch((error) => console.error("Email delivery failed", error))
       .finally(() => {
         emailPass = null;

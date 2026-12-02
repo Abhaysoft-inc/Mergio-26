@@ -12,6 +12,7 @@ apps/
   backend/                Express 5 + TypeScript API (http://localhost:4000)
 packages/
   db/                     Prisma 7 schema, migrations and the shared `prisma` client
+  email/                  Editable email templates, renderer, outbox queueing & Resend sender
   scoring/                Scoring engine (pure, unit-tested) and shared ranking/queue helpers
   ui/                     Shared React components (Tailwind CSS v4)
   tailwind-config/        Shared Tailwind theme and PostCSS config
@@ -167,9 +168,27 @@ JSON endpoints under `/api/v1` (authenticated with the session cookie; writes re
 - `GET /auth/github?next=/dashboard` — starts GitHub sign-in and redirects back to `next`
 - `POST /auth/logout` — deletes the current session and clears the cookie (`204`)
 - `GET /me` — returns `{id, githubId, githubLogin, name, email, image, staffRole, roles, registrations, createdAt}`
+- `GET /notifications` — returns `{notifications, unreadCount, nextCursor}` for the signed-in user (supports `?unread=1&limit=20&cursor=...`)
+- `PATCH /notifications/read` — marks the signed-in user's notifications as read (`{"ids": [...]}` or `{"all": true}`), returning `{updatedCount, unreadCount}`
+- `GET /me/notification-preferences` — returns per-category `{inAppEnabled, emailEnabled}` preferences for the signed-in user
+- `PATCH /me/notification-preferences` — updates per-category mute settings (`{"preferences": [{"category": "...", "inAppEnabled"?: boolean, "emailEnabled"?: boolean}]}`)
+- `GET /unsubscribe?token=...` / `POST /unsubscribe?token=...` — one-click HMAC-signed per-category email unsubscribe (no active session required)
+- `GET /email/unsubscribe?email=...&token=...` / `POST /email/unsubscribe?email=...&token=...` — global RFC 8058 bulk-email unsubscribe adding the address to `EmailSuppression`
+- `GET /announcements` — returns `{announcements, allowedAudiences}` for published announcements visible to the viewer's eligible audiences (`?audience=...&limit=20`)
+- `GET /admin/announcements` — lists feed announcements and shared drafts (or filter `?status=draft|scheduled|published&limit=100`) for organizers
+- `POST /admin/announcements` — creates a draft, scheduled (`scheduledAt`), or immediately published (`publishNow: true`) announcement with optional email blast (`sendEmail`)
+- `PATCH /admin/announcements/{id}` — edits, pins/unpins, schedules, or immediately publishes an announcement (`409` if altering audience/schedule/email blast after publication)
+- `DELETE /admin/announcements/{id}` — deletes an announcement (organizers only)
+- `POST /projects/{ref}/follow` — idempotently follows a live active-season project by id or slug (`Content-Type: application/json`, e.g. `{}`)
+- `DELETE /projects/{ref}/follow` — idempotently unfollows a project by id or slug (`Content-Type: application/json`, e.g. `{}`)
+- `GET /me/followed-projects` — paginated list of the signed-in user's followed live active-season projects (`?page=1&pageSize=25`)
 - `POST /admin/users/{id}/ban` / `DELETE /admin/users/{id}/ban` — ban or unban a user
 - `DELETE /admin/users/{id}/sessions` — revoke all sessions for a user
 - `PUT /admin/users/{id}/staff-role` — set `staffRole` (`"ORGANIZER" | "SUPER_ADMIN" | null`)
+
+### Email delivery strategy
+
+Emails are rendered through `@repo/email` and persisted in `EmailOutbox` alongside the triggering transaction. Next.js (`apps/web` and `apps/super-admin`) runs non-blocking post-response fast-path delivery (`deliverAfterResponse`) unless `EMAIL_FAST_PATH="false"` is set. `apps/backend` polls scheduled announcements and `EmailOutbox` every 15 seconds, recovers stale `SENDING` locks, retries transient Resend failures within `EMAIL_DAILY_LIMIT`, expires stale unsent emails after 7 days, and dispatches weekly digest emails on Mondays after 08:00 IST. Required env: `RESEND_API_KEY`, `EMAIL_FROM`, `BETTER_AUTH_URL` (or `NEXT_PUBLIC_WEB_URL`), and `BETTER_AUTH_SECRET` (plus optional `NOTIFICATION_UNSUBSCRIBE_SECRET` and `EMAIL_DAILY_LIMIT`). See [docs/api/email.md](docs/api/email.md).
 
 Configure your GitHub OAuth credentials in `apps/web/.env` and `apps/super-admin/.env` (see [Authentication](#github-authentication) below).
 

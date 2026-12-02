@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint --max-warnings 0",
-    "check-types": "next typegen && tsc --noEmit"
+    "check-types": "next typegen && tsc --noEmit",
+    "test": "tsx --test --tsconfig=tsconfig.json \"lib/*.test.ts\"",
+    "test:integration": "tsx --test --tsconfig=tsconfig.json --env-file-if-exists=.env \"lib/*.integration.ts\""
   },
   "dependencies": {
     "@repo/db": "workspace:*",
@@ -36,6 +38,7 @@
     "eslint": "10.11.0",
     "postcss": "8.5.28",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.15",
     "typescript": "7.0.2"
   }
 }

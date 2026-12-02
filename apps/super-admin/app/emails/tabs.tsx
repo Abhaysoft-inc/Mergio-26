@@ -38,6 +38,7 @@ export function EmailTabs({ current, intro }: { current: (typeof TABS)[number]["
 
 const BADGE: Record<string, string> = {
   PENDING: "border-(color:--gold) text-(color:--gold)",
+  SENDING: "border-(color:--ice) text-(color:--ice)",
   SENT: "border-(color:--green) text-(color:--green)",
   FAILED: "border-[#E5484D]/60 text-[#E5484D]",
   CANCELLED: "border-(color:--border-strong) text-(color:--dim)",

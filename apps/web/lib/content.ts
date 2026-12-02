@@ -8,6 +8,7 @@ export const links = {
   submitProject: "/projects/new",
   projects: "/projects",
   leaderboard: "/leaderboard",
+  announcements: "/announcements",
   mentor: "/register?role=mentor",
   maintainerGuide: "#",
   sponsor: "#",

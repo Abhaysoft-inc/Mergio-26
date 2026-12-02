@@ -16,7 +16,9 @@ export type IconName =
   | "sprout"
   | "chart"
   | "award"
-  | "help";
+  | "help"
+  | "bell"
+  | "megaphone";
 
 // Renders an icon from the shared sprite in <IconSprite />. "flake" is Mergio's mark, so it draws
 // the mascot logo instead (a little taller than the box, since the bear is narrower than square).

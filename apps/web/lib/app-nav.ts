@@ -3,6 +3,7 @@ import { prisma } from "@repo/db";
 import { staffProjectsOf } from "@repo/scoring/server";
 import { cache } from "react";
 import { getUserRegistrations } from "./dal";
+import { getUnreadNotificationCount } from "./notifications-service";
 import { activeSeason } from "./projects-server";
 
 export type AppNavProject = { slug: string; name: string; status: string };
@@ -15,6 +16,8 @@ export type AppNavData = {
   mentor: boolean;
   /** Merged PRs on their approved projects still waiting for a level label. */
   queueCount: number;
+  /** Unread in-app notifications shown in the sidebar bell and Notifications link. */
+  unreadNotificationCount: number;
   maintainer: boolean;
   projects: AppNavProject[];
 };
@@ -30,9 +33,10 @@ export const appNavData = cache(
     githubLogin?: string | null;
     image?: string | null;
   }): Promise<AppNavData> => {
-    const [registrations, season] = await Promise.all([
+    const [registrations, season, unreadNotificationCount] = await Promise.all([
       getUserRegistrations(user.id),
       activeSeason(),
+      getUnreadNotificationCount(user.id, prisma),
     ]);
     const holds = (role: string, approvedOnly = false) =>
       registrations.some(
@@ -79,6 +83,7 @@ export const appNavData = cache(
       contributor: holds("CONTRIBUTOR", true),
       mentor: holds("MENTOR") || reviewing.length > 0,
       queueCount,
+      unreadNotificationCount,
       maintainer: holds("MAINTAINER") || owned.length > 0,
       projects: owned,
     };

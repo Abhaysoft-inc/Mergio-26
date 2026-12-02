@@ -11,7 +11,9 @@ export const metadata: Metadata = { title: "Announcements" };
 
 export default async function AnnouncementsPage() {
   await requireAdmin();
+  // Exclude public/in-app feed announcements (`kind: "FEED"`) managed on the web app.
   const announcements = await prisma.announcement.findMany({
+    where: { kind: "EMAIL_CAMPAIGN" },
     orderBy: { createdAt: "desc" },
     take: 100,
     include: { createdBy: { select: { name: true } }, sentBy: { select: { name: true } } },

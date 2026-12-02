@@ -4,15 +4,12 @@ Mergio's email (F-13, partly) lives in four places:
 
 | Where | What |
 | --- | --- |
-| `packages/email` | Templates (`src/templates.ts`), the renderer, unsubscribe tokens, and the outbox: queueing and sending through Resend (`src/server`). |
-| `apps/web` | Queues emails as things happen (project and registration decisions, welcome emails) and sends them right after the response. Handles invitation links (`/invite/<token>`) and unsubscribes. |
-| `apps/super-admin` | The organizer pages at `/emails` on the admin panel (admin.mergio.in): outbox, templates, announcements, maintainer invitations. Queues announcements and invitations. |
-| `apps/backend` worker | Every 15 s: retries what failed, sends announcements and invitations in batches within `EMAIL_DAILY_LIMIT`, expires emails unsent for 7 days. |
+| `packages/email` | Templates (`src/templates.ts`, including scoring/badge/dispute notifications), the renderer, unsubscribe tokens, and the outbox: queueing and sending through Resend (`src/server`). |
+| `apps/web` | Queues emails in the triggering transaction (project/registration decisions, welcome emails, dispute updates) and triggers non-blocking post-response fast-path delivery unless `EMAIL_FAST_PATH="false"`. Handles invitation links (`/invite/<token>`), unsubscribes, and feed announcements (`/admin/announcements`). |
+| `apps/super-admin` | The organizer email pages at `/emails` on the admin panel (`admin.mergio.in`): outbox, templates, email announcements, and maintainer invitations. Queues campaigns and invitations and writes audit-trail entries. |
+| `apps/backend` worker | Every 15 s: publishes due scheduled announcements, recovers stale `SENDING` locks, retries failed emails within `EMAIL_DAILY_LIMIT`, sends bulk announcements/invitations/weekly digests, and expires emails unsent for 7 days. |
 
-An email is written to `EmailOutbox` in the same transaction as the change it reports. Sending
-claims the row first, and Resend gets the outbox id as its `Idempotency-Key`, so an email is sent
-at most once even when the web app and the worker both try. Failures are retried with back-off
-(1, 2, 4, 8 min …) up to 5 tries; Resend 4xx answers other than 429 fail at once.
+An email is written to `EmailOutbox` in the same transaction as the change it reports (with `skipDuplicates` when `dedupeKey` is provided so duplicate events never abort transactions). Sending claims rows atomically via `FOR UPDATE SKIP LOCKED` -> `SENDING` (`lockedAt`), skips banned recipients and suppressed addresses on bulk mail, and sends to Resend with the outbox id as `Idempotency-Key` and a 15 s request timeout, so an email is sent at most once even when web apps and workers run concurrently. Failures are retried with back-off (1, 2, 4, 8 min …) up to 5 tries; Resend 4xx answers other than 408/409/425/429 fail at once.
 
 **Kinds.** `TRANSACTIONAL` (decisions about the person's own account or project) is always sent.
 `BULK` (announcements, invitations) carries an unsubscribe link and `List-Unsubscribe` headers,
@@ -22,10 +19,12 @@ skips suppressed addresses, and is sent after transactional email.
 
 | Variable | Where | |
 | --- | --- | --- |
-| `RESEND_API_KEY` | web (Vercel) and backend | Without it, emails only queue. |
-| `EMAIL_FROM` | web and backend | e.g. `Mergio <noreply@mergio.in>`; the domain must be verified in Resend. |
+| `RESEND_API_KEY` | web, super-admin, and backend | Without it, emails only queue. |
+| `EMAIL_FROM` | web, super-admin, and backend | e.g. `Mergio <noreply@mergio.in>`; the domain must be verified in Resend. |
 | `EMAIL_DAILY_LIMIT` | backend (web shows it) | Default 100, Resend's free plan. |
-| `BETTER_AUTH_SECRET` | web | Also signs unsubscribe links. |
+| `EMAIL_FAST_PATH` | web and super-admin | Set to `"false"` to disable post-response sending and let backend handle all delivery. |
+| `BETTER_AUTH_SECRET` | web | Signs session cookies and fallback unsubscribe links. |
+| `NOTIFICATION_UNSUBSCRIBE_SECRET` | web and backend | Optional dedicated HMAC secret for per-category unsubscribe tokens (falls back to `BETTER_AUTH_SECRET`). |
 
 ## Endpoints
 
@@ -63,21 +62,17 @@ from the `List-Unsubscribe` header. No session, no body.
 
 The token is `base64url(HMAC-SHA256(BETTER_AUTH_SECRET, "unsubscribe:" + lower-case email))`.
 
-## Organizer pages (server actions, no JSON API)
+### `GET /api/v1/unsubscribe?token={token}` / `POST /api/v1/unsubscribe?token={token}`
 
-All under `/emails` in the admin panel (`apps/super-admin`, admin.mergio.in), for organizers
-(`requireAdmin()` in every page and action; every change is written to the audit trail). The
-admin panel needs the same `RESEND_API_KEY`, `EMAIL_FROM` and `EMAIL_DAILY_LIMIT` as the web app,
-and `BETTER_AUTH_URL` pointing at mergio.in so links in emails (and signed unsubscribe links) are
-the web app's:
+Per-category one-click unsubscribe for notification emails (`pr-scored`, `announcement`, `weekly-digest`, etc.), signed via `@repo/db/unsubscribe` (`HMAC-SHA256` over `(userId, category)`). Updates `NotificationPreference` for that category without requiring an active session or exposing user IDs.
 
-- **Outbox**: every email, filter by status/category, search; open one to see it as sent, retry
-  a failed or cancelled one, send a pending one now, or cancel it.
-- **Templates**: edit subject and body of each automatic email with a live preview, send a test to
-  yourself, switch an email off, or reset it to the default (`EmailTemplate` stores only edits).
-- **Announcements**: write to everyone / contributors / maintainers / mentors (by default only
-  people who opted in at registration), preview, test, send. Sending queues one email per
-  recipient; the worker sends them in batches.
+## Organizer pages (server actions & API routes)
+
+Email administration lives under `/emails` in the admin panel (`apps/super-admin`, `admin.mergio.in`) and feed announcements live under `/admin/announcements` (`apps/web`), all protected by `requireAdmin()` (every page/action/route; `super-admin` actions also write audit-trail entries). Both apps need the same `RESEND_API_KEY` (when fast-path is enabled), `EMAIL_FROM`, `EMAIL_DAILY_LIMIT`, and `BETTER_AUTH_URL` pointing at `mergio.in` so links in emails and signed unsubscribe links resolve to the web app:
+
+- **Outbox**: every email, filter by status (`PENDING`, `SENDING`, `SENT`, `FAILED`, `CANCELLED`) or category, search; open one to see it as sent, retry a failed or cancelled one, send a pending one now, or cancel it.
+- **Templates**: edit subject and body of each automatic email with a live preview, send a test to yourself, switch an email off, or reset it to the default (`EmailTemplate` stores only edits).
+- **Announcements**: email campaigns (`/emails/announcements` in `super-admin`) and public/in-app feed announcements (`/admin/announcements` in `web`, with scheduling & pinning) targeting `EVERYONE`, `CONTRIBUTORS`, `MAINTAINERS`, `PROJECT_ADMINS`, or `MENTORS`.
 - **Invitations**: invite maintainers by email (one per line: `email, name, repo`), follow each
   invitation (invited → registered → submitted → approved), remind (new link) or revoke.
 

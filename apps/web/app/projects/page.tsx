@@ -4,7 +4,9 @@ import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/app/ui";
 import { Icon } from "@/components/landing/icon";
 import { excerpt } from "@/components/projects/markdown";
+import { FollowProjectButton } from "@/components/projects/follow-project-button";
 import { ProjectLogo } from "@/components/projects/project-logo";
+import { getSession } from "@/lib/dal";
 import { activeSeason, countedRepo, liveProject } from "@/lib/projects-server";
 import { ProjectFilters } from "./project-filters";
 
@@ -23,7 +25,7 @@ export default async function ProjectsPage({
     (Array.isArray(value) ? value[0] : value)?.trim() || null;
   const tag = first(params.tag);
   const q = first(params.q)?.slice(0, 100) ?? null;
-  const season = await activeSeason();
+  const [season, session] = await Promise.all([activeSeason(), getSession()]);
 
   const [projects, allTags] = season
     ? await Promise.all([
@@ -49,6 +51,7 @@ export default async function ProjectsPage({
               orderBy: { createdAt: "asc" },
               select: { owner: true, name: true },
             },
+            _count: { select: { follows: true } },
           },
         }),
         // Tags across every live project, for the filter (independent of the current filter).
@@ -64,6 +67,23 @@ export default async function ProjectsPage({
           ),
       ])
     : [[], []];
+
+  const followedRows =
+    session?.user && projects.length > 0
+      ? await prisma.projectFollow.findMany({
+          where: {
+            userId: session.user.id,
+            projectId: { in: projects.map((project) => project.id) },
+          },
+          select: { projectId: true },
+        })
+      : [];
+  const followedIds = new Set(followedRows.map((row) => row.projectId));
+  const catalogParams = new URLSearchParams();
+  if (tag) catalogParams.set("tag", tag);
+  if (q) catalogParams.set("q", q);
+  const catalogQs = catalogParams.toString();
+  const catalogReturnTo = catalogQs ? `/projects?${catalogQs}` : "/projects";
 
   const filtered = Boolean(q || tag);
 
@@ -107,7 +127,13 @@ export default async function ProjectsPage({
         <ul className="mt-4 grid list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
           {projects.map((project) => (
             <li key={project.id}>
-              <ProjectCard project={project} activeTag={tag} />
+              <ProjectCard
+                project={project}
+                activeTag={tag}
+                followed={followedIds.has(project.id)}
+                isSignedIn={Boolean(session?.user)}
+                returnTo={catalogReturnTo}
+              />
             </li>
           ))}
         </ul>
@@ -139,8 +165,12 @@ const MAX_TAGS = 4;
 function ProjectCard({
   project,
   activeTag,
+  followed,
+  isSignedIn,
+  returnTo,
 }: {
   project: {
+    id: string;
     slug: string;
     name: string;
     description: string;
@@ -148,8 +178,12 @@ function ProjectCard({
     logoUrl: string | null;
     techStack: string[];
     repos: { owner: string; name: string }[];
+    _count: { follows: number };
   };
   activeTag: string | null;
+  followed: boolean;
+  isSignedIn: boolean;
+  returnTo: string;
 }) {
   const owner = project.repos[0]?.owner;
   // The filtered technology first, so it's visible even when the list is cut short.
@@ -159,56 +193,67 @@ function ProjectCard({
   const shown = tags.slice(0, MAX_TAGS);
   const more = tags.length - shown.length;
   return (
-    <Link href={`/projects/${project.slug}`} className="panel project-card group">
-      <div className="flex items-start gap-4">
-        <ProjectLogo logoUrl={project.logoUrl} owner={owner} name={project.name} size={52} />
-        <div className="min-w-0 flex-1">
-          <h2 className="m-0 truncate text-lg leading-snug font-semibold">{project.name}</h2>
-          {owner && (
-            <p className="m-0 mt-0.5 truncate font-mono text-xs text-(color:--dim)">
-              github.com/{owner}
-            </p>
-          )}
+    <div className="panel project-card">
+      <Link href={`/projects/${project.slug}`} className="group flex flex-1 flex-col gap-4">
+        <div className="flex items-start gap-4">
+          <ProjectLogo logoUrl={project.logoUrl} owner={owner} name={project.name} size={52} />
+          <div className="min-w-0 flex-1">
+            <h2 className="m-0 truncate text-lg leading-snug font-semibold">{project.name}</h2>
+            {owner && (
+              <p className="m-0 mt-0.5 truncate font-mono text-xs text-(color:--dim)">
+                github.com/{owner}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
-      <p className="m-0 line-clamp-3 text-sm leading-relaxed text-(color:--muted)">
-        {excerpt(project.description)}
-      </p>
-      {shown.length > 0 && (
-        <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-          {shown.map((name) => (
-            <li
-              key={name}
-              className={`rounded-md border px-2 py-0.5 font-mono text-[11px] ${
-                name === activeTag
-                  ? "border-(color:--ice)/50 bg-(color:--ice-soft) text-(color:--text)"
-                  : "border-(color:--border-strong) text-(color:--muted)"
-              }`}
-            >
-              {name}
-            </li>
-          ))}
-          {more > 0 && (
-            <li className="px-1 py-0.5 font-mono text-[11px] text-(color:--dim)">+{more}</li>
-          )}
-        </ul>
-      )}
-      <div className="mt-auto flex items-center gap-4 border-t border-(color:--panel-border) pt-4 font-mono text-xs text-(color:--dim)">
+        <p className="m-0 line-clamp-3 text-sm leading-relaxed text-(color:--muted)">
+          {excerpt(project.description)}
+        </p>
+        {shown.length > 0 && (
+          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+            {shown.map((name) => (
+              <li
+                key={name}
+                className={`rounded-md border px-2 py-0.5 font-mono text-[11px] ${
+                  name === activeTag
+                    ? "border-(color:--ice)/50 bg-(color:--ice-soft) text-(color:--text)"
+                    : "border-(color:--border-strong) text-(color:--muted)"
+                }`}
+              >
+                {name}
+              </li>
+            ))}
+            {more > 0 && (
+              <li className="px-1 py-0.5 font-mono text-[11px] text-(color:--dim)">+{more}</li>
+            )}
+          </ul>
+        )}
+      </Link>
+      <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-(color:--panel-border) pt-4 font-mono text-xs text-(color:--dim)">
         <span className="inline-flex items-center gap-1.5">
           <Icon name="repo" size={13} />
           {project.repos.length} {project.repos.length === 1 ? "repo" : "repos"}
         </span>
         <span>{project.license}</span>
-        <span className="ml-auto inline-flex items-center gap-1 font-sans text-sm font-medium text-(color:--ice)">
-          View project
-          <span
-            aria-hidden="true"
-            className="transition-transform duration-200 group-hover:translate-x-0.5"
+        <div className="ml-auto flex items-center gap-3">
+          <FollowProjectButton
+            projectId={project.id}
+            projectName={project.name}
+            initialFollowed={followed}
+            initialFollowerCount={project._count.follows}
+            isSignedIn={isSignedIn}
+            returnTo={returnTo}
+            compact
+          />
+          <Link
+            href={`/projects/${project.slug}`}
+            className="inline-flex items-center gap-1 font-sans text-sm font-medium text-(color:--ice) hover:underline"
           >
-            →
-          </span>
-        </span>
+            View
+            <span aria-hidden="true">→</span>
+          </Link>
+        </div>
       </div>
-    </Link>
+    </div>
   );
 }

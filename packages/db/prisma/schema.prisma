@@ -55,28 +55,31 @@ model User {
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
-  sessions             Session[]
-  accounts             Account[]
-  profile              Profile?
-  registrations        Registration[]
-  projects             Project[]
-  reviews              ProjectReview[]
-  emails               EmailOutbox[]
-  pullRequests         PullRequest[]
-  scoreEvents          ScoreEvent[]
-  badges               UserBadge[]
-  disputes             Dispute[]
-  mentorships          ProjectMentor[]
-  mentorPoints         MentorPointEvent[]
-  flagsRaised          Flag[]                 @relation("FlagReporter")
-  flagsReceived        Flag[]                 @relation("FlagTarget")
-  collegeAliases       CollegeAlias[]
-  auditLogsActed       AuditLog[]             @relation("AuditActor")
-  emailTemplatesEdited EmailTemplate[]        @relation("EmailTemplateEditor")
-  announcementsCreated Announcement[]         @relation("AnnouncementCreator")
-  announcementsSent    Announcement[]         @relation("AnnouncementSender")
-  invitationsSent      MaintainerInvitation[] @relation("InvitationSender")
-  invitationsAccepted  MaintainerInvitation[] @relation("InvitationUser")
+  sessions                Session[]
+  accounts                Account[]
+  profile                 Profile?
+  registrations           Registration[]
+  projects                Project[]
+  reviews                 ProjectReview[]
+  emails                  EmailOutbox[]
+  pullRequests            PullRequest[]
+  scoreEvents             ScoreEvent[]
+  badges                  UserBadge[]
+  disputes                Dispute[]
+  mentorships             ProjectMentor[]
+  mentorPoints            MentorPointEvent[]
+  flagsRaised             Flag[]                   @relation("FlagReporter")
+  flagsReceived           Flag[]                   @relation("FlagTarget")
+  collegeAliases          CollegeAlias[]
+  auditLogsActed          AuditLog[]               @relation("AuditActor")
+  emailTemplatesEdited    EmailTemplate[]          @relation("EmailTemplateEditor")
+  announcementsCreated    Announcement[]           @relation("AnnouncementCreator")
+  announcementsSent       Announcement[]           @relation("AnnouncementSender")
+  invitationsSent         MaintainerInvitation[]   @relation("InvitationSender")
+  invitationsAccepted     MaintainerInvitation[]   @relation("InvitationUser")
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  projectFollows          ProjectFollow[]
 }
 
 model Session {
@@ -349,6 +352,7 @@ model Project {
   reviews     ProjectReview[]
   mentors     ProjectMentor[]
   invitations MaintainerInvitation[]
+  follows     ProjectFollow[]
 
   @@unique([seasonId, slug])
   @@index([seasonId, status])
@@ -411,14 +415,32 @@ model ProjectReview {
   @@index([projectId, createdAt])
 }
 
+// Contributors (and signed-in visitors) follow approved live projects to track
+// new issues on their dashboard and in weekly digest emails (F-13 M4).
+model ProjectFollow {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+  @@index([userId, createdAt])
+  @@index([projectId])
+}
+
 // ---------------------------------------------------------------------------
 // Email. Every transactional email is written here first, in the same
-// transaction as the change it reports, then delivered (lib/email.ts in
-// apps/web). Rows still PENDING can be retried; F-13 adds the retry worker.
+// transaction as the change it reports, then delivered atomically via
+// @repo/db/email (using FOR UPDATE SKIP LOCKED across web after() and the
+// backend retry worker).
 // ---------------------------------------------------------------------------
 
 enum EmailStatus {
   PENDING
+  SENDING
   SENT
   FAILED
   // Stopped by an organizer, or expired after a week unsent.
@@ -441,18 +463,22 @@ model EmailOutbox {
   subject        String
   text           String
   html           String
+  // Optional per-user idempotency key so retried jobs never queue duplicate emails.
+  dedupeKey      String?
   status         EmailStatus @default(PENDING)
   attempts       Int         @default(0)
   lastError      String?
+  // Set while one sender holds a row in SENDING so stale locks can be recovered after crashes.
+  lockedAt       DateTime?
   sentAt         DateTime?
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
   // The template it was rendered from (see packages/email/src/templates.ts), if any.
   templateKey    String?
   kind           EmailKind   @default(TRANSACTIONAL)
-  // Sent as the List-Unsubscribe header (BULK only).
+  // Sent as the List-Unsubscribe header (BULK emails or F-13 category unsubscribe).
   unsubscribeUrl String?
-  // Not tried before this time: retry back-off, and a lease while one sender is sending it.
+  // Not tried before this time: retry back-off, or deferred until next retry window.
   nextAttemptAt  DateTime    @default(now())
   announcementId String?
   invitationId   String?
@@ -461,8 +487,10 @@ model EmailOutbox {
   announcement Announcement?         @relation(fields: [announcementId], references: [id], onDelete: SetNull)
   invitation   MaintainerInvitation? @relation(fields: [invitationId], references: [id], onDelete: SetNull)
 
+  @@unique([toUserId, dedupeKey])
   @@index([status, createdAt])
-  @@index([status, nextAttemptAt])
+  @@index([status, nextAttemptAt, createdAt])
+  @@index([status, lockedAt])
   @@index([announcementId])
   @@index([invitationId])
 }
@@ -490,11 +518,60 @@ model EmailSuppression {
   createdAt DateTime @default(now())
 }
 
+// ---------------------------------------------------------------------------
+// In-app notifications & per-category preferences (F-13).
+// ---------------------------------------------------------------------------
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  // Category key, e.g. "pr-scored", "project-status", "dispute-update".
+  category  String
+  title     String
+  body      String
+  href      String?
+  // Optional per-user idempotency key so retried jobs never create duplicate alerts for the same user.
+  dedupeKey String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt, createdAt])
+  @@index([userId, createdAt])
+}
+
+// Stored only when a user changes a default (missing rows mean all channels enabled).
+model NotificationPreference {
+  id           String   @id @default(cuid())
+  userId       String
+  category     String
+  inAppEnabled Boolean  @default(true)
+  emailEnabled Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+}
+
+// ---------------------------------------------------------------------------
+// Unified organizer announcements: supports PR #111 email campaigns (/admin/emails/announcements)
+// and F-13 in-app announcement feed, scheduling, pinning, and notifications (/announcements, /admin/announcements).
+// ---------------------------------------------------------------------------
+
 enum AnnouncementAudience {
   EVERYONE
   CONTRIBUTORS
   MENTORS
   MAINTAINERS
+  PROJECT_ADMINS
+}
+
+enum AnnouncementKind {
+  EMAIL_CAMPAIGN
+  FEED
 }
 
 enum AnnouncementStatus {
@@ -502,28 +579,43 @@ enum AnnouncementStatus {
   SENT
 }
 
-// An email to a group of registered people, written in the admin panel (/emails/announcements).
+// Unified Announcement model shared by email campaigns (admin panel /emails/announcements) and the public/in-app announcement feed.
 model Announcement {
-  id             String               @id @default(cuid())
-  subject        String
-  // Same markup as email templates.
-  body           String
-  audience       AnnouncementAudience
-  // Only people who ticked "Email me ... about important dates" at registration.
-  optedInOnly    Boolean              @default(true)
-  status         AnnouncementStatus   @default(DRAFT)
-  recipientCount Int?
-  createdById    String?
-  sentById       String?
-  sentAt         DateTime?
-  createdAt      DateTime             @default(now())
-  updatedAt      DateTime             @updatedAt
+  id                       String               @id @default(cuid())
+  kind                     AnnouncementKind     @default(EMAIL_CAMPAIGN)
+  subject                  String
+  // Supports email template markup (in campaigns) and markdown (on the public feed).
+  body                     String
+  audience                 AnnouncementAudience @default(EVERYONE)
+  // PR #111 email-campaign fields: only people who opted in at registration.
+  optedInOnly              Boolean              @default(true)
+  status                   AnnouncementStatus   @default(DRAFT)
+  recipientCount           Int?
+  createdById              String?
+  sentById                 String?
+  sentAt                   DateTime?
+  // F-13 in-app announcement feed, pinning, scheduling, and dispatch tracking.
+  published                Boolean              @default(false)
+  publishedAt              DateTime?
+  scheduledAt              DateTime?
+  pinned                   Boolean              @default(false)
+  sendEmail                Boolean              @default(false)
+  notificationDispatchedAt DateTime?
+  emailDispatchedAt        DateTime?
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
 
   createdBy User?         @relation("AnnouncementCreator", fields: [createdById], references: [id], onDelete: SetNull)
   sentBy    User?         @relation("AnnouncementSender", fields: [sentById], references: [id], onDelete: SetNull)
   emails    EmailOutbox[]
 
   @@index([status, createdAt])
+  @@index([kind, status, createdAt])
+  @@index([kind, published, scheduledAt])
+  @@index([published, pinned, publishedAt])
+  @@index([published, audience, pinned, publishedAt])
+  @@index([published, scheduledAt])
+  @@index([createdById])
 }
 
 enum InvitationStatus {

@@ -6,7 +6,14 @@ import { loginPath } from "@/lib/login-redirect";
 // Pages that need a session. Optimistic check only: it looks for the session cookie and never
 // touches the database. A forged, expired or revoked cookie gets past here and is rejected by
 // requireUser() in lib/dal.ts, which also does the role checks (RBAC).
-const PROTECTED = [/^\/dashboard(\/|$)/, /^\/profile(\/|$)/, /^\/projects\/new$/, /^\/projects\/[^/]+\/manage$/, /^\/admin(\/|$)/];
+const PROTECTED = [
+  /^\/dashboard(\/|$)/,
+  /^\/notifications(\/|$)/,
+  /^\/profile(\/|$)/,
+  /^\/projects\/new$/,
+  /^\/projects\/[^/]+\/manage$/,
+  /^\/admin(\/|$)/,
+];
 
 const AUTH_COOKIE = /^(__Secure-)?better-auth\./;
 

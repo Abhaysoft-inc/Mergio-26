@@ -16,12 +16,13 @@ export default async function OutboxEmailPage({ params }: { params: Promise<{ id
   const email = await prisma.emailOutbox.findUnique({
     where: { id },
     include: {
-      announcement: { select: { id: true, subject: true } },
+      announcement: { select: { id: true, subject: true, kind: true } },
       invitation: { select: { id: true, email: true } },
     },
   });
   if (!email) notFound();
 
+  const webBaseUrl = (process.env.NEXT_PUBLIC_WEB_URL || "").replace(/\/$/, "");
   const facts: [string, React.ReactNode][] = [
     ["To", email.toEmail],
     ["Category", email.category],
@@ -34,9 +35,25 @@ export default async function OutboxEmailPage({ params }: { params: Promise<{ id
     ...(email.announcement
       ? ([[
           "Announcement",
-          <Link key="a" href={`/emails/announcements/${email.announcement.id}`} className="text-(color:--ice) hover:underline">
-            {email.announcement.subject}
-          </Link>,
+          email.announcement.kind === "FEED" ? (
+            webBaseUrl ? (
+              <a
+                key="a"
+                href={`${webBaseUrl}/admin/announcements#${email.announcement.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-(color:--ice) hover:underline"
+              >
+                {email.announcement.subject}
+              </a>
+            ) : (
+              <span key="a">{email.announcement.subject}</span>
+            )
+          ) : (
+            <Link key="a" href={`/emails/announcements/${email.announcement.id}`} className="text-(color:--ice) hover:underline">
+              {email.announcement.subject}
+            </Link>
+          ),
         ]] as [string, React.ReactNode][])
       : []),
   ];
@@ -52,7 +69,7 @@ export default async function OutboxEmailPage({ params }: { params: Promise<{ id
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {email.status !== "SENT" && (
+        {email.status !== "SENT" && email.status !== "SENDING" && (
           <ActionButton action={retryEmailAction.bind(null, email.id)} label={email.status === "PENDING" ? "Send now" : "Retry"} variant="primary" />
         )}
         {email.status === "PENDING" && (

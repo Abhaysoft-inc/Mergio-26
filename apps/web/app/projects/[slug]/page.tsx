@@ -1,10 +1,12 @@
 import { prisma } from "@repo/db";
+import { getProjectFollowerCount, isFollowingProject } from "@repo/db/project-follows";
 import { activeMentor } from "@repo/scoring/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Icon } from "@/components/landing/icon";
+import { FollowProjectButton } from "@/components/projects/follow-project-button";
 import { excerpt, Markdown } from "@/components/projects/markdown";
 import { ProjectLogo } from "@/components/projects/project-logo";
 import { StatusBadge } from "@/components/projects/status-badge";
@@ -60,6 +62,18 @@ export default async function ProjectPage({ params }: Params) {
   if (!loaded) notFound();
   const { project, live, viewer } = loaded;
   const isOwner = viewer?.id === project.ownerId;
+  const [followerCount, isFollowing] = live
+    ? await Promise.all([
+        getProjectFollowerCount({ projectId: project.id, seasonId: project.seasonId }),
+        viewer
+          ? isFollowingProject({
+              userId: viewer.id,
+              projectId: project.id,
+              seasonId: project.seasonId,
+            })
+          : Promise.resolve(false),
+      ])
+    : [0, false];
   // Visitors see accepted repos only; the owner and organizers also see ones awaiting approval.
   const repos = live && !isOwner && !viewer?.isAdmin
     ? project.repos.filter((repo) => repo.approval === "APPROVED")
@@ -111,11 +125,23 @@ export default async function ProjectPage({ params }: Params) {
           </p>
         </div>
         {!live && <StatusBadge status={project.status} />}
-        {isOwner && (
-          <Link className="btn btn-ghost btn-sm" href={`/projects/${project.slug}/manage`}>
-            Manage
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {live && (
+            <FollowProjectButton
+              projectId={project.id}
+              projectName={project.name}
+              initialFollowed={isFollowing}
+              initialFollowerCount={followerCount}
+              isSignedIn={Boolean(viewer)}
+              returnTo={`/projects/${project.slug}`}
+            />
+          )}
+          {isOwner && (
+            <Link className="btn btn-ghost btn-sm" href={`/projects/${project.slug}/manage`}>
+              Manage
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">

@@ -4,21 +4,23 @@ import { queueCustomEmail } from "@repo/email/server";
 import { z } from "zod";
 import { deliverAfterResponse, firstNameOf, siteUrl, unsubscribeLink } from "./send";
 
-// Announcements (/emails/announcements): an email to a group of registered people. Sending
-// writes one outbox row per recipient; the backend worker sends them in batches within the daily
-// allowance, important (transactional) emails first.
+// Announcements (/emails/announcements): an email campaign sent to a registered audience.
+// Sending writes one outbox row per recipient; the backend worker sends them in batches within
+// the daily allowance, important (transactional) emails first. Campaign drafts/sends share the
+// unified Announcement table while remaining distinct from public feed announcements (`kind: "FEED"`).
 
 export const AUDIENCES: { value: AnnouncementAudience; label: string; hint: string }[] = [
   { value: "EVERYONE", label: "Everyone registered", hint: "Contributors, maintainers and mentors" },
   { value: "CONTRIBUTORS", label: "Contributors", hint: "Everyone registered as a contributor" },
   { value: "MAINTAINERS", label: "Maintainers", hint: "Registered maintainers (not rejected)" },
+  { value: "PROJECT_ADMINS", label: "Project Admins", hint: "Approved project admins / maintainers" },
   { value: "MENTORS", label: "Mentors", hint: "Approved mentors" },
 ];
 
 export const announcementSchema = z.object({
   subject: z.string().trim().min(3, "Write a subject.").max(150, "Keep the subject under 150 characters."),
   body: z.string().trim().min(10, "Write the message.").max(20_000, "The message is too long."),
-  audience: z.enum(["EVERYONE", "CONTRIBUTORS", "MAINTAINERS", "MENTORS"]),
+  audience: z.enum(["EVERYONE", "CONTRIBUTORS", "MAINTAINERS", "PROJECT_ADMINS", "MENTORS"]),
   optedInOnly: z.boolean(),
 });
 
@@ -31,9 +33,11 @@ function recipientsWhere(audience: AnnouncementAudience, optedInOnly: boolean): 
       ? { role: "CONTRIBUTOR" }
       : audience === "MAINTAINERS"
         ? { role: "MAINTAINER", status: { not: "REJECTED" } }
-        : audience === "MENTORS"
-          ? { role: "MENTOR", status: "APPROVED" }
-          : { status: { not: "REJECTED" } };
+        : audience === "PROJECT_ADMINS"
+          ? { role: "MAINTAINER", status: "APPROVED" }
+          : audience === "MENTORS"
+            ? { role: "MENTOR", status: "APPROVED" }
+            : { status: { not: "REJECTED" } };
   return {
     bannedAt: null,
     registrations: { some: registration },
@@ -68,7 +72,7 @@ export async function sendAnnouncementTest(
     kind: "TRANSACTIONAL",
     footerNote: FOOTER,
   });
-  deliverAfterResponse([emailId]);
+  if (emailId) deliverAfterResponse([emailId]);
   return admin.email;
 }
 
@@ -78,10 +82,11 @@ export async function sendAnnouncementTest(
  */
 export async function sendAnnouncement(admin: { id: string }, id: string) {
   const announcement = await prisma.announcement.findUnique({ where: { id } });
-  if (!announcement) return { error: "Announcement not found." };
+  if (!announcement || announcement.kind !== "EMAIL_CAMPAIGN") return { error: "Announcement not found." };
+  const sentAt = new Date();
   const { count } = await prisma.announcement.updateMany({
-    where: { id, status: "DRAFT" },
-    data: { status: "SENT", sentAt: new Date(), sentById: admin.id },
+    where: { id, kind: "EMAIL_CAMPAIGN", status: "DRAFT" },
+    data: { status: "SENT", sentAt, sentById: admin.id, emailDispatchedAt: sentAt },
   });
   if (count === 0) return { error: "This announcement was already sent." };
 
@@ -113,6 +118,7 @@ export async function sendAnnouncement(admin: { id: string }, id: string) {
           unsubscribeUrl: unsubscribeLink(user.email),
           footerNote: FOOTER,
           announcementId: announcement.id,
+          dedupeKey: `announcement-campaign:${announcement.id}:${user.id}`,
         });
         if (emailId) queued += 1;
       }

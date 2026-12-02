@@ -32,6 +32,7 @@ export const apiError = (
 /** A service failure as an API error, with field errors and GitHub problems when there are any. */
 export const failure = (result: Failure) =>
   apiError(result.status, result.message, {
+    ...(result.currentStatus ? { currentStatus: result.currentStatus } : {}),
     ...(result.errors ? { fields: result.errors } : {}),
     ...(result.repoProblems ? { repoProblems: result.repoProblems } : {}),
   });

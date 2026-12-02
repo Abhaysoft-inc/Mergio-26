@@ -307,6 +307,108 @@ Thanks for registering as a {{role}} for Mergio. The team couldn't approve it th
 ${SIGN_OFF}`,
   },
 
+  // ------------------------------------------------------------- scoring & disputes (F-13)
+  {
+    key: "pr.scored",
+    name: "Pull request scored",
+    description: "A contributor's merged pull request earns points.",
+    category: "pr-scored",
+    kind: "TRANSACTIONAL",
+    variables: [
+      ...COMMON,
+      { name: "prNumber", description: "Pull request number", sample: "42" },
+      { name: "repo", description: "Repository (owner/name)", sample: "rexial/rexial-cli" },
+      { name: "prTitle", description: "Pull request title", sample: "Fix token refresh race" },
+      { name: "points", description: "Total points awarded for the PR", sample: "30" },
+      { name: "notes", description: "Scoring notes or bonus details, if any", sample: "Quality bonus (+5)" },
+      { name: "prsUrl", description: "Link to the pull requests dashboard", sample: "https://mergio.in/dashboard/prs" },
+    ],
+    subject: "PR #{{prNumber}} scored (+{{points}} pts) — {{repo}}",
+    body: `Hi {{firstName}},
+
+Your pull request **{{repo}}#{{prNumber}}** ("{{prTitle}}") earned **{{points}} points**.
+
+{{#notes}}> {{notes}}{{/notes}}
+
+[[View pull requests|{{prsUrl}}]]
+
+${SIGN_OFF}`,
+  },
+  {
+    key: "pr.invalidated",
+    name: "Pull request invalidated",
+    description: "A pull request's points are withheld or reversed.",
+    category: "pr-invalidated",
+    kind: "TRANSACTIONAL",
+    variables: [
+      ...COMMON,
+      { name: "prNumber", description: "Pull request number", sample: "42" },
+      { name: "repo", description: "Repository (owner/name)", sample: "rexial/rexial-cli" },
+      { name: "prTitle", description: "Pull request title", sample: "Update README" },
+      { name: "reason", description: "Why the pull request was invalidated", sample: "Invalidated by maintainer" },
+      { name: "prsUrl", description: "Link to the pull requests dashboard", sample: "https://mergio.in/dashboard/prs" },
+    ],
+    subject: "PR #{{prNumber}} invalidated — {{repo}}",
+    body: `Hi {{firstName}},
+
+Your pull request **{{repo}}#{{prNumber}}** ("{{prTitle}}") was invalidated: **{{reason}}**.
+
+If you believe this was marked in error, you can open a dispute from your pull requests dashboard.
+
+[[View pull requests|{{prsUrl}}]]
+
+${SIGN_OFF}`,
+  },
+  {
+    key: "badge.earned",
+    name: "Badge earned",
+    description: "A contributor unlocks a new season badge.",
+    category: "badge-earned",
+    kind: "TRANSACTIONAL",
+    variables: [
+      ...COMMON,
+      { name: "badgeName", description: "Name of the unlocked badge", sample: "First Merge" },
+      { name: "badgeDescription", description: "How the badge was earned", sample: "Have your first PR scored this season" },
+      { name: "dashboardUrl", description: "Link to the contributor dashboard", sample: "https://mergio.in/dashboard" },
+    ],
+    subject: "Badge earned: {{badgeName}}",
+    body: `Hi {{firstName}},
+
+You unlocked the **{{badgeName}}** badge ({{badgeDescription}}).
+
+[[Open dashboard|{{dashboardUrl}}]]
+
+${SIGN_OFF}`,
+  },
+  {
+    key: "dispute.update",
+    name: "Dispute update",
+    description: "An organizer updates the status of a contributor's score dispute.",
+    category: "dispute-update",
+    kind: "TRANSACTIONAL",
+    variables: [
+      ...COMMON,
+      { name: "statusTitle", description: "Headline status (e.g. Dispute upheld)", sample: "Dispute upheld" },
+      { name: "repo", description: "Repository (owner/name)", sample: "rexial/rexial-cli" },
+      { name: "prNumber", description: "Pull request number", sample: "42" },
+      { name: "summary", description: "Status outcome summary", sample: "was upheld. Any score adjustment has been applied to your ledger." },
+      { name: "note", description: "Optional organizer note", sample: "Verified label history." },
+      { name: "prsUrl", description: "Link to the pull requests dashboard", sample: "https://mergio.in/dashboard/prs" },
+    ],
+    subject: "{{statusTitle}}: {{repo}}#{{prNumber}}",
+    body: `Hi {{firstName}},
+
+Your dispute for **{{repo}}#{{prNumber}}** {{summary}}
+
+{{#note}}**Organizer note**
+
+> {{note}}{{/note}}
+
+[[View pull requests|{{prsUrl}}]]
+
+${SIGN_OFF}`,
+  },
+
   // --------------------------------------------------------------- invitations
   {
     key: "invitation.maintainer",
