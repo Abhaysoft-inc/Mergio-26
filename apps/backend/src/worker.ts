@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@repo/db";
-import { autoFreezeDue, istDay } from "@repo/scoring";
+import { autoFreezeDue, DAY_MS, HOUR_MS, istDay, istHour } from "@repo/scoring";
 import {
   enqueueJobs,
   freezeLeaderboard,
@@ -18,10 +18,15 @@ import { needsGitHub, runJob } from "./sync/run-job";
 // The GitHub sync worker (F-06): drains the SyncJob queue and runs the periodic tasks.
 
 const IDLE_MS = 1_000;
+const ERROR_BACKOFF_MS = 5_000;
 const TICK_MS = 60_000;
 /** Nightly reconciliation runs at the first tick after this IST hour. */
 const NIGHTLY_IST_HOUR = 3;
-const HOUR_MS = 3_600_000;
+const GRACE_WINDOW_BATCH_SIZE = 500;
+const NIGHTLY_CLAIM_TTL_MS = 36 * HOUR_MS;
+const DONE_JOB_RETENTION_MS = 14 * DAY_MS;
+const WEBHOOK_DELIVERY_RETENTION_MS = 30 * DAY_MS;
+const DEFERRED_POINTS_LOOKBACK_MS = 26 * HOUR_MS;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -32,7 +37,7 @@ async function workLoop(shouldStop: () => boolean) {
       job = await claimJob();
     } catch (error) {
       console.error("Couldn't claim a job", error);
-      await sleep(5_000);
+      await sleep(ERROR_BACKOFF_MS);
       continue;
     }
     if (!job) {
@@ -58,7 +63,7 @@ async function workLoop(shouldStop: () => boolean) {
         // A throw here would end this loop, and with it (unhandled rejection) the whole process.
         // The job stays RUNNING and releaseStaleJobs() queues it again.
         console.error(`Couldn't record the outcome of job ${job.kind} ${job.dedupeKey}`, bookkeeping);
-        await sleep(5_000);
+        await sleep(ERROR_BACKOFF_MS);
       }
     }
   }
@@ -69,7 +74,7 @@ async function finishExpiredGraceWindows(now: Date) {
   const due = await prisma.pullRequest.findMany({
     where: { scoreStatus: "AWAITING_LABEL", labelDeadline: { lte: now } },
     select: { id: true },
-    take: 500,
+    take: GRACE_WINDOW_BATCH_SIZE,
   });
   for (const pr of due) await scorePullRequest(pr.id, now);
 }
@@ -124,7 +129,12 @@ async function claimNightly(now: Date) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('mergio:nightly'))`;
     if (await tx.verification.findFirst({ where: { identifier }, select: { id: true } })) return false;
     await tx.verification.create({
-      data: { id: randomUUID(), identifier, value: "claimed", expiresAt: new Date(now.getTime() + 36 * HOUR_MS) },
+      data: {
+        id: randomUUID(),
+        identifier,
+        value: "claimed",
+        expiresAt: new Date(now.getTime() + NIGHTLY_CLAIM_TTL_MS),
+      },
     });
     return true;
   });
@@ -160,10 +170,10 @@ async function nightly(now: Date) {
   await verifyLeaderboards(now).catch((error) => console.error("Leaderboard verification failed", error));
   // Housekeeping: finished jobs and raw deliveries aren't needed for long.
   await prisma.syncJob.deleteMany({
-    where: { status: "DONE", finishedAt: { lt: new Date(now.getTime() - 14 * 24 * HOUR_MS) } },
+    where: { status: "DONE", finishedAt: { lt: new Date(now.getTime() - DONE_JOB_RETENTION_MS) } },
   });
   await prisma.webhookDelivery.deleteMany({
-    where: { receivedAt: { lt: new Date(now.getTime() - 30 * 24 * HOUR_MS) } },
+    where: { receivedAt: { lt: new Date(now.getTime() - WEBHOOK_DELIVERY_RETENTION_MS) } },
   });
   await prisma.verification.deleteMany({
     where: { identifier: { startsWith: "mergio:nightly:" }, expiresAt: { lt: now } },
@@ -171,15 +181,11 @@ async function nightly(now: Date) {
   console.log(`Nightly reconciliation queued for ${repos.length} repos`);
 }
 
-function istHour(date: Date) {
-  return new Date(date.getTime() + 330 * 60_000).getUTCHours();
-}
-
 export function startWorker() {
   let stopping = false;
   let lastNightly: string | null = null;
   // Look back a day on start, in case the worker was down at midnight.
-  let deferredCheckedAt = new Date(Date.now() - 26 * HOUR_MS);
+  let deferredCheckedAt = new Date(Date.now() - DEFERRED_POINTS_LOOKBACK_MS);
 
   if (!githubAppConfigured()) {
     console.warn(

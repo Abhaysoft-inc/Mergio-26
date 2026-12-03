@@ -8,6 +8,7 @@ import {
   evaluatePullRequest,
   istDay,
   istDayStart,
+  istHour,
   istWeekKey,
   longestWeekStreak,
   mentorAwards,
@@ -392,6 +393,9 @@ describe("time", () => {
   test("IST days and weeks", () => {
     assert.equal(istDay(new Date("2026-12-10T18:29:59Z")), "2026-12-10");
     assert.equal(istDay(new Date("2026-12-10T18:30:00Z")), "2026-12-11");
+    assert.equal(istHour(new Date("2026-12-10T18:29:59Z")), 23);
+    assert.equal(istHour(new Date("2026-12-10T18:30:00Z")), 0);
+    assert.equal(istHour(new Date("2026-12-10T21:30:00Z")), 3);
     assert.equal(istWeekKey(merged), "2026-12-07"); // the Monday
     assert.equal(istWeekKey(new Date("2026-12-06T18:30:00Z")), "2026-12-07"); // Mon 00:00 IST
     assert.equal(istWeekKey(new Date("2026-12-06T18:29:59Z")), "2026-11-30"); // Sun 23:59 IST
