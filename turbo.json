@@ -37,6 +37,7 @@
         "AUTH_COOKIE_DOMAIN",
         "RESEND_API_KEY",
         "EMAIL_FROM",
+        "EMAIL_DAILY_LIMIT",
         "GITHUB_APP_SLUG",
         "GITHUB_WEBHOOK_SECRET",
         "GITHUB_APP_ID",

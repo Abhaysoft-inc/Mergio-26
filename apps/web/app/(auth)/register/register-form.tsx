@@ -26,6 +26,8 @@ export function RegisterForm({
     phone: string;
     discord: string;
     updatesOptIn: boolean;
+    /** From a maintainer invitation, if they came through one. */
+    repoUrl?: string;
   };
   heldRoles: RoleName[];
   preselect: RoleName | null;
@@ -102,7 +104,7 @@ export function RegisterForm({
             type="url"
             inputMode="url"
             placeholder="https://github.com/owner/repo"
-            defaultValue=""
+            defaultValue={defaults.repoUrl ?? ""}
             aria-invalid={Boolean(errors.repoUrl)}
             aria-describedby={errors.repoUrl ? "repoUrl-err" : undefined}
           />

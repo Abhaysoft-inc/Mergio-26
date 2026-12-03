@@ -11,6 +11,7 @@ import {
 import { env, githubAppConfigured } from "./env";
 import { NotConfiguredError, RateLimitError } from "./github/client";
 import { awardBadgesForSeason, syncBadgeDefinitions } from "./scoring/badges";
+import { deliverDueEmails, emailConfigured } from "@repo/email/server";
 import { scorePullRequest } from "./scoring/score-pr";
 import { claimJob, completeJob, failJob, postponeJob, releaseStaleJobs } from "./sync/queue";
 import { needsGitHub, runJob } from "./sync/run-job";
@@ -19,6 +20,8 @@ import { needsGitHub, runJob } from "./sync/run-job";
 
 const IDLE_MS = 1_000;
 const TICK_MS = 60_000;
+// How often the email loop looks for due emails.
+const EMAIL_TICK_MS = 15_000;
 /** Nightly reconciliation runs at the first tick after this IST hour. */
 const NIGHTLY_IST_HOUR = 3;
 const HOUR_MS = 3_600_000;
@@ -212,10 +215,24 @@ export function startWorker() {
   void tick();
   const timer = setInterval(() => void tick(), TICK_MS);
 
+  // Email outbox: retries what the web app couldn't send, and sends announcements and invitations
+  // in batches within the daily allowance. A pass is skipped while the previous one still runs.
+  if (!emailConfigured()) console.warn("RESEND_API_KEY not set: emails stay queued until it is.");
+  let emailPass: Promise<unknown> | null = null;
+  const emailTimer = setInterval(() => {
+    if (stopping || emailPass) return;
+    emailPass = deliverDueEmails()
+      .catch((error) => console.error("Email delivery failed", error))
+      .finally(() => {
+        emailPass = null;
+      });
+  }, EMAIL_TICK_MS);
+
   console.log(`Sync worker started (${env.workerConcurrency} loops)`);
   return async function stop() {
     stopping = true;
     clearInterval(timer);
-    await Promise.all(loops);
+    clearInterval(emailTimer);
+    await Promise.all([...loops, emailPass]);
   };
 }
