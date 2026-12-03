@@ -8,9 +8,15 @@ import { z } from "zod";
 
 // ----- Ban / Unban -----
 
+const BAN_REASON_MAX = 500;
+
 const BanSchema = z.object({
   userId: z.string().min(1),
-  reason: z.string().min(3, "Reason must be at least 3 characters"),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Reason must be at least 3 characters")
+    .max(BAN_REASON_MAX, `Keep the reason under ${BAN_REASON_MAX} characters.`),
 });
 
 export async function banUser(formData: FormData) {
@@ -45,11 +51,13 @@ export async function banUser(formData: FormData) {
     return { error: { reason: ["Only super admins can moderate organizers."] } };
   }
 
-  // Ban user and delete active sessions in one transaction so they are instantly signed out
+  // Ban user and delete active sessions in one transaction so they are instantly signed out.
+  // Keep the original bannedAt if the user is already banned.
+  const bannedAt = before.bannedAt ?? new Date();
   const [after, revoked] = await prisma.$transaction([
     prisma.user.update({
       where: { id: userId },
-      data: { bannedAt: new Date(), banReason: reason },
+      data: { bannedAt, banReason: reason },
     }),
     prisma.session.deleteMany({ where: { userId } }),
   ]);
@@ -59,7 +67,7 @@ export async function banUser(formData: FormData) {
     action: "BAN_USER",
     entity: "User",
     entityId: userId,
-    before: { bannedAt: null, banReason: null },
+    before: { bannedAt: before.bannedAt, banReason: before.banReason },
     after: { bannedAt: after.bannedAt, banReason: after.banReason, revokedSessions: revoked.count },
     reason,
   });
