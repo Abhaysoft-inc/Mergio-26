@@ -13,10 +13,10 @@ mergio-backend, mergio-super-admin, migrate ─────────┘
 | What | Where |
 | --- | --- |
 | Compose project `mergio-db` | installed copy in `/opt/mergio/db/stack` (from this directory) |
-| Passwords, R2 keys, settings | `/opt/mergio/db.env` (root only) |
+| Passwords, backup keys, settings | `/opt/mergio/db.env` (root only) |
 | PgBouncer settings, password hash, TLS certificate | `/opt/mergio/db/` |
 | Data | Docker volume `mergio-db_pgdata` |
-| Backups | `/opt/mergio/backups/db` (7 days) and Cloudflare R2 (30 days) |
+| Backups | `/opt/mergio/backups/db` (7 days) and Backblaze B2 (30 days) |
 
 App deploys (`deploy/compose.yaml`) never restart the database. Postgres has no host port: the
 apps on the server reach it on the internal `mergio-db` network. PgBouncer is the only way in
@@ -86,33 +86,52 @@ row count of every table. Supabase stays as it is: switching back is changing th
 
 Sign-ups made on Vercel between steps 3 and 5 still go to Supabase; keep that window short.
 
-## Backups (Cloudflare R2)
+## Backups (Backblaze B2)
 
 `backup.sh` runs every 6 hours (`systemctl list-timers 'mergio-db-*'`): a `pg_dump`, checked
-with `pg_restore --list`, kept 7 days in `/opt/mergio/backups/db`, and uploaded to R2.
+with `pg_restore --list`, kept 7 days in `/opt/mergio/backups/db`, and copied off the server.
+`BACKUP_TARGET` in `/opt/mergio/db.env` says where: `b2` (Backblaze B2, free up to 10 GB) or
+`r2` (Cloudflare R2). Empty: on this server only.
 
-1. Cloudflare dashboard → R2 Object Storage → Create bucket `mergio-db-backups` (location:
-   Asia-Pacific).
-2. The bucket → Settings → Object lifecycle rules → Add rule: prefix `postgres/`, delete objects
-   30 days after upload.
-3. R2 → Manage API tokens → Create API token: **Object Read & Write**, only bucket
-   `mergio-db-backups`. Copy the Access Key ID and Secret Access Key (shown once) and the
-   Account ID.
-4. In `/opt/mergio/db.env`: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
-   `R2_BUCKET=mergio-db-backups`.
-5. Optional, recommended: encrypt before upload.
+1. backblaze.com → sign up for **B2 Cloud Storage**.
+2. Buckets → **Create a Bucket**: a name such as `mergio-db-backups-<something random>` (names are
+   unique across all of B2), **Private**, default encryption on.
+3. The bucket → **Lifecycle Settings** → custom rule: file name prefix `postgres/`, hide files
+   **30** days after uploading, delete **1** day after hiding.
+4. The bucket → **Object Lock** → Enable, default retention **Governance, 30 days**. Every backup
+   then stays for at least 30 days whatever happens on this server: its key can hide a file
+   (Browse Files → show hidden → unhide it), but nobody can delete a locked version, not even
+   the lifecycle rule, until it is 30 days old. Applies to files uploaded after enabling it.
+5. A key for the server that can't delete: **only this bucket**, capabilities `listBuckets`,
+   `listFiles`, `readFiles`, `writeFiles` (the web form's "Read and Write" also allows deleting;
+   use the B2 CLI `b2 key create --bucket <bucket> mergio-vps-backups
+   listBuckets,listFiles,readFiles,writeFiles` or the `b2_create_key` API). Copy the
+   **keyID** and **applicationKey** (shown once). Never put the master key on the server.
+6. In `/opt/mergio/db.env`:
+   ```sh
+   BACKUP_TARGET=b2
+   BACKUP_BUCKET=<the bucket name>
+   BACKUP_KEY_ID=<keyID>
+   BACKUP_KEY_SECRET=<applicationKey>
+   ```
+7. Optional, recommended: encrypt before upload.
    `openssl rand -base64 48 > /opt/mergio/db/backup-passphrase && chmod 600 /opt/mergio/db/backup-passphrase`,
    set `BACKUP_PASSPHRASE_FILE=/opt/mergio/db/backup-passphrase`, and save the passphrase in your
-   password manager: without it the R2 copies can't be read.
-6. Optional: a free check on healthchecks.io (period 6 h, grace 1 h); its ping URL in
+   password manager: without it the off-site copies can't be read.
+8. Optional: a free check on healthchecks.io (period 6 h, grace 1 h); its ping URL in
    `HC_PING_URL` emails you if backups stop.
-7. Test: `bash /opt/mergio/db/stack/backup.sh` → "Uploaded to r2:mergio-db-backups/postgres/…".
+9. Test: `bash /opt/mergio/db/stack/backup.sh` → "Uploaded to b2:<bucket>/postgres/…".
+
+Cloudflare R2 instead: create a bucket and an **Object Read & Write** API token for it, add a
+lifecycle rule (prefix `postgres/`, delete after 30 days), and set `BACKUP_TARGET=r2`,
+`BACKUP_BUCKET`, `BACKUP_KEY_ID` (access key ID), `BACKUP_KEY_SECRET` (secret access key) and
+`R2_ACCOUNT_ID`.
 
 **Restore test** (a throwaway database; touches nothing): `bash /opt/mergio/db/stack/restore-test.sh`.
-Do it after setting up R2 and then monthly.
+Do it after setting up the off-site copy and then monthly.
 
 **Restoring for real** (data loss): stop the apps (`docker stop mergio-backend
-mergio-super-admin`), take the dump (from R2: download it, `gpg -d file.gpg > file.dump` if
+mergio-super-admin`), take the dump (from B2: the bucket → Browse Files → download; `gpg -d file.gpg > file.dump` if
 encrypted), then
 
 ```sh
