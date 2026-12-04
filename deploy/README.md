@@ -11,6 +11,9 @@ Browser ─► mergio.in (Vercel) ─► api.mergio.in ─► Nginx Proxy Manage
                          production Postgres + Upstash Redis ◄─────────────┘
 ```
 
+The production database runs on the same server: see [db/README.md](db/README.md). Set it up
+(`deploy/db/setup.sh`) before the apps; they join its internal `mergio-db` network.
+
 ## First deploy
 
 On the server, as root:

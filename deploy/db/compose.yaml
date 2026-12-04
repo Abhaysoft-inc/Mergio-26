@@ -1,0 +1,118 @@
+# Mergio's production database on the VPS: Postgres 17 and PgBouncer. See README.md here.
+#
+# A separate Compose project from the apps (deploy/compose.yaml): app deploys never restart the
+# database. Run from this directory, as root:
+#   docker compose --env-file /opt/mergio/db.env up -d
+#
+# - Postgres is only on the internal `mergio-db` network: the backend, the console and the
+#   migrate/backup jobs reach it there as mergio-postgres:5432. It has no host port.
+# - PgBouncer is the only way in from outside, for the web app on Vercel. It requires TLS and
+#   knows only the `mergio` user and database.
+name: mergio-db
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    container_name: mergio-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set in /opt/mergio/db.env}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=peer"
+      MERGIO_DB_PASSWORD: ${MERGIO_DB_PASSWORD:?set in /opt/mergio/db.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    # Sized for a shared 4-core / 8 GB server: Postgres gets at most 2 GB and 2 cores, so a
+    # runaway query slows Mergio down but can't starve the other apps or the kernel.
+    command:
+      - postgres
+      - -c
+      - max_connections=100
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1536MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - wal_buffers=16MB
+      - -c
+      - min_wal_size=256MB
+      - -c
+      - max_wal_size=1GB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - password_encryption=scram-sha-256
+      # A transaction left open (crashed request) releases its locks after a minute.
+      - -c
+      - idle_in_transaction_session_timeout=60s
+      - -c
+      - log_min_duration_statement=500ms
+      - -c
+      - log_lock_waits=on
+      - -c
+      - log_checkpoints=on
+    shm_size: 256m
+    mem_limit: 2g
+    cpus: 2.0
+    # If the server runs out of memory, the kernel should kill something else first.
+    oom_score_adj: -500
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mergio"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    networks: [db]
+    logging: *logging
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.24.1-p1
+    container_name: mergio-pgbouncer
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    volumes:
+      - /opt/mergio/db/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - /opt/mergio/db/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+      - /opt/mergio/db/tls:/etc/pgbouncer/tls:ro
+    # 127.0.0.1 until the switch to the VPS database; then PGBOUNCER_BIND=0.0.0.0 (README).
+    ports:
+      - "${PGBOUNCER_BIND:-127.0.0.1}:6432:6432"
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 6432"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks: [db, edge]
+    logging: *logging
+
+volumes:
+  pgdata:
+
+networks:
+  # Internal: no route to the internet. Apps that need the database join it by name.
+  db:
+    name: mergio-db
+    internal: true
+  # PgBouncer's published port needs a normal network.
+  edge:
+    name: mergio-db-edge
