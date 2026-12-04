@@ -20,7 +20,7 @@ jobs:
 
       - name: Sync upstream
         run: |
-          git remote add upstream https://github.com/mergio-org/Mergio-26/.git
+          git remote add upstream https://github.com/mergio-org/Mergio-26.git
           git fetch upstream
 
           git checkout main
