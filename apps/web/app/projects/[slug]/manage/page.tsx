@@ -1,8 +1,8 @@
 import { prisma } from "@repo/db";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { StatusBadge } from "@/components/projects/status-badge";
+import { ProjectWorkspaceHeader } from "@/components/app/project-tabs";
+import { labelClass, Notice } from "@/components/app/ui";
 import { requireUser } from "@/lib/dal";
 import { EDITABLE_STATUSES, repoUrl } from "@/lib/projects";
 import { allReposPassed, RepoChecks } from "@/components/projects/repo-checks";
@@ -77,219 +77,204 @@ export default async function ManageProjectPage({
         : "partial";
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link
-          href="/dashboard"
-          className="text-sm text-(color:--muted) hover:text-(color:--text)"
-        >
-          ← Dashboard
-        </Link>
-        <Link
-          href={`/projects/${project.slug}`}
-          className="ml-auto text-sm text-(color:--ice) hover:underline"
-        >
-          View project page
-        </Link>
-      </div>
-
-      <div className="mt-5 flex flex-wrap items-center gap-4">
-        <h1 className="text-4xl leading-tight font-semibold tracking-tight break-words">
-          {project.name}
-        </h1>
-        <StatusBadge status={project.status} />
-      </div>
+    <div className="w-full">
+      <ProjectWorkspaceHeader project={project} active="edit" />
 
       {flags.copied && editable && (
-        <p
-          className="form-alert mt-5 border-(color:--green)! text-(color:--green)!"
-          role="status"
-        >
-          Copied from last season as a new draft. Check the details, then save
-          to run the repo checks again.
-        </p>
+        <Notice tone="success" title="Copied from last season as a new draft">
+          Check the details, then save to run the repo checks again.
+        </Notice>
       )}
       {flags.saved && editable && (
-        <p
-          className="form-alert mt-5 border-(color:--green)! text-(color:--green)!"
-          role="status"
-        >
-          Draft saved. Submit it for review when every repo check passes.
-        </p>
+        <Notice tone="success" title="Draft saved">
+          Submit it for review when every repo check passes.
+        </Notice>
       )}
       {flags.submitted && project.status === "SUBMITTED" && (
-        <p
-          className="form-alert mt-5 border-(color:--green)! text-(color:--green)!"
-          role="status"
-        >
-          Submitted. The Mergio team will review your project and email you when
-          its status changes.
-        </p>
+        <Notice tone="success" title="Submitted">
+          The Mergio team will review your project and email you when its status
+          changes.
+        </Notice>
       )}
 
       {project.publicReason &&
         (project.status === "CHANGES_REQUESTED" ||
           project.status === "REJECTED") && (
-          <section className="panel mt-5 p-6">
-            <h2 className="font-mono text-xs tracking-widest text-(color:--gold) uppercase">
-              {project.status === "REJECTED"
+          <Notice
+            tone={project.status === "REJECTED" ? "error" : "warning"}
+            title={
+              project.status === "REJECTED"
                 ? "Why it was not approved"
-                : "Changes requested"}
-            </h2>
-            <p className="mt-2 whitespace-pre-line">{project.publicReason}</p>
-          </section>
+                : "Changes requested by the reviewers"
+            }
+          >
+            <p className="whitespace-pre-line text-(color:--text)">
+              {project.publicReason}
+            </p>
+          </Notice>
         )}
 
-      {project.status !== "APPROVED" && (
-        <section className="panel mt-5 p-6">
-          <h2 className="font-mono text-xs tracking-widest text-(color:--muted) uppercase">
-            Repository checks
-          </h2>
-          <RepoChecks
-            repos={project.repos}
-            footnote="Checks run again when you save or submit."
-          />
-        </section>
-      )}
-
-      {editable ? (
-        <>
-          <section className="panel mt-5 p-6">
-            <h2 className="text-lg font-semibold">
-              {project.status === "CHANGES_REQUESTED"
-                ? "Resubmit for review"
-                : "Ready to submit?"}
-            </h2>
-            <p className="mt-1 mb-4 text-sm text-(color:--muted)">
-              {allPassed
-                ? "Every repo passed its checks. We check them once more when you submit."
-                : "Every repo needs to pass its checks first. Fix them on GitHub, then save or submit again."}
-            </p>
-            <SubmitPanel
-              action={submitProjectAction.bind(null, project.id)}
-              resubmit={project.status === "CHANGES_REQUESTED"}
-            />
-          </section>
-
-          <section className="auth-card panel mt-5 max-w-none!">
-            <h2 className="text-2xl font-semibold tracking-tight">
-              Edit application
-            </h2>
-            <ProjectForm
-              action={saveProjectAction.bind(null, project.id)}
-              defaults={{
-                name: project.name,
-                description: project.description,
-                techStack: project.techStack.join(", "),
-                difficultyEasy: project.difficultyEasy,
-                difficultyMedium: project.difficultyMedium,
-                difficultyHard: project.difficultyHard,
-                repos: project.repos.map((repo) => repoUrl(repo)).join("\n"),
-                logoUrl: project.logoUrl ?? "",
-                discordChannel: project.discordChannel ?? "",
-                contributingUrl: project.contributingUrl ?? "",
-                expectedMentors: project.expectedMentors,
-                license: project.license,
-              }}
-              submitLabel="Save changes"
-            />
-          </section>
-        </>
-      ) : project.status === "APPROVED" ? (
-        <>
-          <section className="panel mt-5 p-6">
-            <h2 className="text-lg font-semibold">
-              {tracking === "active"
-                ? "Contributions are being tracked"
-                : "Install the GitHub App"}
-            </h2>
-            <p className="mt-1 text-sm text-(color:--muted)">
-              {tracking === "active"
-                ? "The Mergio GitHub App is installed on every accepted repo."
-                : tracking === "partial"
-                  ? "The Mergio GitHub App is installed on some of your repos. Install it on the rest so their contributions count."
-                  : installUrl
-                    ? "Your project is live. Install the Mergio GitHub App on its repos; scoring starts once it is installed."
-                    : "Your project is live. Next you'll install the Mergio GitHub App on its repos so contributions are tracked. We'll email you when it is ready."}
-            </p>
-            {tracking !== "active" && installUrl && (
-              <a
-                className="btn btn-primary mt-4"
-                href={installUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Install the GitHub App
-              </a>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        {(project.status !== "APPROVED" || editable) && (
+          <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-6 xl:order-2 [&>section]:mb-0">
+            {project.status !== "APPROVED" && (
+              <section className="panel mb-4 p-6">
+                <h2 className={`m-0 ${labelClass}`}>Repository checks</h2>
+                <RepoChecks
+                  repos={project.repos}
+                  footnote="Checks run again when you save or submit."
+                />
+              </section>
             )}
-          </section>
 
-          <section className="panel mt-5 p-6">
-            <h2 className="font-mono text-xs tracking-widest text-(color:--muted) uppercase">
-              Repositories
-            </h2>
-            <ul className="mt-4 mb-5 list-none p-0">
-              {project.repos.map((repo) => {
-                const badge = repoBadge(repo);
-                return (
-                  <li
-                    key={repo.id}
-                    className="flex flex-wrap items-center justify-between gap-3 border-b border-(color:--border) py-3 first:pt-0 last:border-b-0"
+            {editable && (
+              <section className="panel mb-4 p-6">
+                <h2 className="m-0 text-lg font-semibold">
+                  {project.status === "CHANGES_REQUESTED"
+                    ? "Resubmit for review"
+                    : "Ready to submit?"}
+                </h2>
+                <p className="mt-1 mb-4 text-sm text-(color:--muted)">
+                  {allPassed
+                    ? "Every repo passed its checks. We check them once more when you submit."
+                    : "Every repo needs to pass its checks first. Fix them on GitHub, then save or submit again."}
+                </p>
+                <SubmitPanel
+                  action={submitProjectAction.bind(null, project.id)}
+                  resubmit={project.status === "CHANGES_REQUESTED"}
+                />
+              </section>
+            )}
+          </aside>
+        )}
+        <div className="min-w-0 [&>section]:mb-0 [&>section+section]:mt-4">
+          {editable ? (
+            <>
+              <section className="auth-card panel mb-4 max-w-none!">
+                <h2 className="m-0 text-xl font-semibold tracking-tight">
+                  Edit application
+                </h2>
+                <ProjectForm
+                  action={saveProjectAction.bind(null, project.id)}
+                  defaults={{
+                    name: project.name,
+                    description: project.description,
+                    techStack: project.techStack.join(", "),
+                    difficultyEasy: project.difficultyEasy,
+                    difficultyMedium: project.difficultyMedium,
+                    difficultyHard: project.difficultyHard,
+                    repos: project.repos
+                      .map((repo) => repoUrl(repo))
+                      .join("\n"),
+                    logoUrl: project.logoUrl ?? "",
+                    discordChannel: project.discordChannel ?? "",
+                    contributingUrl: project.contributingUrl ?? "",
+                    expectedMentors: project.expectedMentors,
+                    license: project.license,
+                  }}
+                  submitLabel="Save changes"
+                />
+              </section>
+            </>
+          ) : project.status === "APPROVED" ? (
+            <>
+              <section className="panel mb-4 p-6">
+                <h2 className="text-lg font-semibold">
+                  {tracking === "active"
+                    ? "Contributions are being tracked"
+                    : "Install the GitHub App"}
+                </h2>
+                <p className="mt-1 text-sm text-(color:--muted)">
+                  {tracking === "active"
+                    ? "The Mergio GitHub App is installed on every accepted repo."
+                    : tracking === "partial"
+                      ? "The Mergio GitHub App is installed on some of your repos. Install it on the rest so their contributions count."
+                      : installUrl
+                        ? "Your project is live. Install the Mergio GitHub App on its repos; scoring starts once it is installed."
+                        : "Your project is live. Next you'll install the Mergio GitHub App on its repos so contributions are tracked. We'll email you when it is ready."}
+                </p>
+                {tracking !== "active" && installUrl && (
+                  <a
+                    className="btn btn-primary mt-4"
+                    href={installUrl}
+                    target="_blank"
+                    rel="noreferrer"
                   >
-                    <div className="min-w-0">
-                      <a
-                        href={repoUrl(repo)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-mono text-sm text-(color:--ice) hover:underline"
-                      >
-                        {repo.owner}/{repo.name}
-                      </a>
-                      <p
-                        className={`mt-0.5 font-mono text-[11px] tracking-wide uppercase ${badge.color}`}
-                      >
-                        {badge.label}
-                      </p>
-                    </div>
-                    <RemoveRepoButton
-                      action={removeRepoAction.bind(null, project.id, repo.id)}
-                      label={`${repo.owner}/${repo.name}`}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-            <AddRepoForm action={addRepoAction.bind(null, project.id)} />
-          </section>
+                    Install the GitHub App
+                  </a>
+                )}
+              </section>
 
-          <section className="auth-card panel mt-5 max-w-none!">
-            <h2 className="text-2xl font-semibold tracking-tight">
-              Project details
-            </h2>
-            <p className="auth-lead text-base!">
-              Once approved, you can still update the description and tech
-              stack.
-            </p>
-            <ApprovedDetailsForm
-              action={saveApprovedDetailsAction.bind(null, project.id)}
-              description={project.description}
-              techStack={project.techStack.join(", ")}
-            />
-          </section>
-        </>
-      ) : (
-        <section className="panel mt-5 p-6">
-          <p className="text-(color:--muted)">
-            {project.status === "REJECTED"
-              ? "This application was not approved for this season."
-              : "Your application is with the Mergio team. You can edit it again if they request changes."}
-          </p>
-        </section>
-      )}
+              <section className="panel mb-4 p-6">
+                <h2 className={`m-0 ${labelClass}`}>Repositories</h2>
+                <ul className="mt-4 mb-5 list-none p-0">
+                  {project.repos.map((repo) => {
+                    const badge = repoBadge(repo);
+                    return (
+                      <li
+                        key={repo.id}
+                        className="flex flex-wrap items-center justify-between gap-3 border-b border-(color:--border) py-3 first:pt-0 last:border-b-0"
+                      >
+                        <div className="min-w-0">
+                          <a
+                            href={repoUrl(repo)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono text-sm text-(color:--ice) hover:underline"
+                          >
+                            {repo.owner}/{repo.name}
+                          </a>
+                          <p
+                            className={`mt-0.5 font-mono text-[11px] tracking-wide uppercase ${badge.color}`}
+                          >
+                            {badge.label}
+                          </p>
+                        </div>
+                        <RemoveRepoButton
+                          action={removeRepoAction.bind(
+                            null,
+                            project.id,
+                            repo.id,
+                          )}
+                          label={`${repo.owner}/${repo.name}`}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+                <AddRepoForm action={addRepoAction.bind(null, project.id)} />
+              </section>
 
-      <section className="panel mt-5 p-6">
-        <h2 className="font-mono text-xs tracking-widest text-[#E5484D] uppercase">
-          Delete project
+              <section className="auth-card panel mb-4 max-w-none!">
+                <h2 className="m-0 text-xl font-semibold tracking-tight">
+                  Project details
+                </h2>
+                <p className="auth-lead text-base!">
+                  Once approved, you can still update the description and tech
+                  stack.
+                </p>
+                <ApprovedDetailsForm
+                  action={saveApprovedDetailsAction.bind(null, project.id)}
+                  description={project.description}
+                  techStack={project.techStack.join(", ")}
+                />
+              </section>
+            </>
+          ) : (
+            <section className="panel mb-4 p-6">
+              <p className="text-(color:--muted)">
+                {project.status === "REJECTED"
+                  ? "This application was not approved for this season."
+                  : "Your application is with the Mergio team. You can edit it again if they request changes."}
+              </p>
+            </section>
+          )}
+        </div>
+      </div>
+
+      <section className="panel mt-8 border-[#E5484D]/35! p-6">
+        <h2 className="m-0 font-mono text-xs font-medium tracking-[.14em] text-[#E5484D] uppercase">
+          Danger zone · Delete project
         </h2>
         {prCount === 0 ? (
           <>
@@ -304,8 +289,8 @@ export default async function ManageProjectPage({
           </>
         ) : (
           <p className="mt-2 mb-0 text-sm text-(color:--muted)">
-            This project has pull requests on record, so points have been earned on it. Ask an
-            organizer if it needs to be deleted.
+            This project has pull requests on record, so points have been earned
+            on it. Ask an organizer if it needs to be deleted.
           </p>
         )}
       </section>

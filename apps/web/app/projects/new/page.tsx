@@ -22,7 +22,7 @@ export default async function NewProjectPage() {
 
   if (!registration || !season) {
     return (
-      <section className="auth-card panel mx-auto">
+      <section className="auth-card panel">
         <h1>
           {season
             ? "Register as a maintainer first"
@@ -54,7 +54,7 @@ export default async function NewProjectPage() {
   });
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <div className="flex w-full max-w-3xl flex-col gap-5">
       {earlier.length > 0 && (
         <section className="panel p-6">
           <h2 className="text-lg font-semibold">Returning project?</h2>

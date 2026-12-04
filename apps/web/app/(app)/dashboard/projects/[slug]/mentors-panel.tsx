@@ -2,6 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { MENTOR_STATE_INFO, type MentorFormState, type MentorState } from "@/lib/mentoring";
+import { EmptyState } from "@/components/app/ui";
 
 const toneClass = {
   green: "text-(color:--green)",
@@ -84,7 +85,9 @@ export function MentorsPanel({
           })}
         </ul>
       ) : (
-        <p className="m-0 text-(color:--muted)">No mentors yet. Add the people who will review and label PRs.</p>
+        <EmptyState compact animal="seal" title="No mentors yet">
+          Add the people who will review and label PRs.
+        </EmptyState>
       )}
       {removeMessage && (
         <p className="mt-3 mb-0 text-sm text-(color:--muted)" role="status">

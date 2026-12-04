@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { leaderboardSeason } from "@/lib/leaderboard";
+import { EmptyState } from "@/components/app/ui";
 
 type Props = { params: Promise<{ login: string }> };
 
@@ -134,7 +135,7 @@ export default async function UserProfilePage({ params }: Props) {
       <section className="panel mt-6 p-6">
         <h2 className="text-lg font-semibold">Scored pull requests</h2>
         {prs.length === 0 ? (
-          <p className="mt-3 text-sm text-(color:--muted)">No scored pull requests yet this season.</p>
+          <EmptyState compact animal="owl" title="No scored pull requests yet" />
         ) : (
           <ul className="mt-3 divide-y divide-(color:--border)">
             {prs.map((pr) => (

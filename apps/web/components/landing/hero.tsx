@@ -1,4 +1,4 @@
-import { accountLink, heroHighlights, type Viewer } from "@/lib/content";
+import { accountLink, heroHighlights, links, type Viewer } from "@/lib/content";
 import { DayClouds } from "./art/day-clouds";
 import { HeroTrees } from "./art/hero-trees";
 import { Horizon } from "./art/horizon";
@@ -42,8 +42,8 @@ export function Hero({ viewer }: { viewer: Viewer }) {
             <Icon name={account.icon} size={18} />
             {account.long}
           </a>
-          <a className="btn btn-ghost" href="#how">
-            How it works
+          <a className="btn btn-ghost" href={links.projects}>
+            Browse projects
           </a>
         </div>
         <div className="hero-meta">

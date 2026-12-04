@@ -7,6 +7,7 @@
 
 @import "tailwindcss/theme.css" layer(theme);
 @import "./landing.css" layer(landing);
+@import "./app-shell.css" layer(landing);
 @import "tailwindcss/utilities.css" layer(utilities);
 
 /* The site's light theme is data-theme="light" on <html>. Use it as light:bg-white. */

@@ -3,7 +3,13 @@
 import { useActionState, useState } from "react";
 import { updateContactAction, type ContactState } from "./actions";
 
-export function ContactForm({ phone, discord }: { phone: string | null; discord: string | null }) {
+export function ContactForm({
+  phone,
+  discord,
+}: {
+  phone: string | null;
+  discord: string | null;
+}) {
   const [editing, setEditing] = useState(false);
   const [state, formAction, pending] = useActionState<ContactState, FormData>(
     async (prev, formData) => {
@@ -17,7 +23,7 @@ export function ContactForm({ phone, discord }: { phone: string | null; discord:
 
   if (!editing) {
     return (
-      <div className="mt-4 flex items-center justify-between gap-4">
+      <div className="mt-5 flex items-center justify-between gap-4 border-t border-(color:--panel-border) pt-4">
         {state.saved ? (
           <p className="m-0 text-sm text-(color:--green)" role="status">
             Saved.
@@ -25,7 +31,11 @@ export function ContactForm({ phone, discord }: { phone: string | null; discord:
         ) : (
           <span />
         )}
-        <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => setEditing(true)}
+        >
           Edit phone &amp; Discord
         </button>
       </div>
@@ -72,7 +82,11 @@ export function ContactForm({ phone, discord }: { phone: string | null; discord:
         <button className="btn btn-primary" type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save"}
         </button>
-        <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)}>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => setEditing(false)}
+        >
           Cancel
         </button>
       </div>

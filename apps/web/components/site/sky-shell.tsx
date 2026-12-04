@@ -36,9 +36,10 @@ export function SkyShell({
             <span className="brand-mark">
               <Icon name="flake" size={14} />
             </span>
-            Mergio
+            {/* Mark only on small phones, so the nav links fit beside it. */}
+            <span className="max-[420px]:sr-only">Mergio</span>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             {nav}
             <ThemeToggle />
           </div>

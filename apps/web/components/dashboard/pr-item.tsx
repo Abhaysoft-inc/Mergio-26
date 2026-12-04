@@ -11,10 +11,16 @@ export const toneClass: Record<StatusTone, string> = {
   red: "text-[#E5484D]",
 };
 
-export function Chip({ tone, children }: { tone: StatusTone; children: React.ReactNode }) {
+export function Chip({
+  tone,
+  children,
+}: {
+  tone: StatusTone;
+  children: React.ReactNode;
+}) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border border-(color:--border-strong) px-2.5 py-0.5 font-mono text-[11px] tracking-wide whitespace-nowrap uppercase ${toneClass[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border border-current/30 bg-current/[.08] px-2.5 py-0.5 font-mono text-[11px] tracking-wide whitespace-nowrap uppercase ${toneClass[tone]}`}
     >
       <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
       {children}
@@ -22,7 +28,7 @@ export function Chip({ tone, children }: { tone: StatusTone; children: React.Rea
   );
 }
 
-/** One PR in the timeline: status, points, and exactly why when it didn't count. */
+/** One PR in the timeline: status, points, and exactly why when it didn't count. Render inside <List>. */
 export function PrItem({ pr }: { pr: PullRequestView }) {
   const when = pr.mergedAt
     ? `merged ${formatDate(pr.mergedAt)}`
@@ -31,9 +37,9 @@ export function PrItem({ pr }: { pr: PullRequestView }) {
       : `opened ${formatDate(pr.openedAt)}`;
 
   return (
-    <li className="border-b border-(color:--border) py-4 first:pt-0 last:border-b-0 last:pb-0">
+    <li>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[13rem] flex-1">
           <a
             href={pr.url}
             target="_blank"
@@ -61,14 +67,16 @@ export function PrItem({ pr }: { pr: PullRequestView }) {
 
       {pr.reason && (
         <p className="mt-2 text-sm text-(color:--muted)">
-          <span className="font-medium text-(color:--text)">{pr.reason.title}.</span>{" "}
+          <span className="font-medium text-(color:--text)">
+            {pr.reason.title}.
+          </span>{" "}
           {pr.reason.text}
         </p>
       )}
       {pr.status === "AWAITING_LABEL" && pr.labelDeadline && (
         <p className="mt-2 text-sm text-(color:--muted)">
-          Merged, waiting for a mentor to add the level label. If none is added by{" "}
-          {formatDateTime(pr.labelDeadline)}, it won&apos;t count.
+          Merged, waiting for a mentor to add the level label. If none is added
+          by {formatDateTime(pr.labelDeadline)}, it won&apos;t count.
         </p>
       )}
       {pr.notes.length > 0 && (
@@ -82,7 +90,15 @@ export function PrItem({ pr }: { pr: PullRequestView }) {
       {(pr.dispute || pr.canDispute) && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {pr.dispute && (
-            <Chip tone={pr.dispute.status === "UPHELD" ? "green" : pr.dispute.status === "REJECTED" ? "red" : "gold"}>
+            <Chip
+              tone={
+                pr.dispute.status === "UPHELD"
+                  ? "green"
+                  : pr.dispute.status === "REJECTED"
+                    ? "red"
+                    : "gold"
+              }
+            >
               {DISPUTE_STATUS_LABELS[pr.dispute.status]}
             </Chip>
           )}
@@ -111,7 +127,10 @@ export function Pagination({
 }) {
   if (pages <= 1) return null;
   return (
-    <nav aria-label="Pages" className="mt-6 flex items-center justify-between gap-4">
+    <nav
+      aria-label="Pages"
+      className="flex items-center justify-between gap-4 border-t border-(color:--panel-border) px-6 py-4"
+    >
       {page > 1 ? (
         <Link className="btn btn-ghost btn-sm" href={href(page - 1)}>
           Newer
