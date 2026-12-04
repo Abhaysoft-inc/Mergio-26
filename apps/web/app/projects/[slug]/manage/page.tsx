@@ -273,7 +273,7 @@ export default async function ManageProjectPage({
       </div>
 
       <section className="panel mt-8 border-[#E5484D]/35! p-6">
-        <h2 className="m-0 font-mono text-xs font-medium tracking-[.14em] text-[#E5484D] uppercase">
+        <h2 className="kicker m-0 font-mono text-xs font-medium tracking-[.14em] text-[#E5484D] uppercase">
           Danger zone · Delete project
         </h2>
         {prCount === 0 ? (

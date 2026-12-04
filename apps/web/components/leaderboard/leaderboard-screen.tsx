@@ -26,7 +26,7 @@ const TABS = [
   { view: "mentors", label: "Mentors" },
 ] as const;
 
-const heading = "font-mono text-[13px] font-medium tracking-widest text-(color:--muted) uppercase";
+const heading = "kicker font-mono text-[13px] font-medium tracking-widest text-(color:--muted) uppercase";
 
 type Params = Record<string, string | number | null | undefined>;
 
@@ -94,7 +94,7 @@ export async function LeaderboardScreen({
     <div className="w-full">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-xs tracking-widest text-(color:--ice) uppercase">{season.name}</p>
+          <p className="kicker font-mono text-xs tracking-widest text-(color:--ice) uppercase">{season.name}</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
           <p className="mt-2 mb-0 max-w-2xl text-(color:--muted)">{intro}</p>
         </div>

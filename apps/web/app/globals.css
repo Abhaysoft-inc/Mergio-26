@@ -12,3 +12,16 @@
 
 /* The site's light theme is data-theme="light" on <html>. Use it as light:bg-white. */
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+/*
+  Display font (lib/fonts.ts): Finger Paint for the small lead-in labels. Unlayered, so it wins
+  over the landing styles and Tailwind utilities (font-mono, font-medium, tracking) on the same
+  elements. It has one weight.
+*/
+.kicker, .app-eyebrow, .app-label, .eyebrow, .presents, .join-text small, .step-num, .run,
+.board-tag, .tl-when, .tl-date, .tl-tba, .award .k, .reqs-label, .foot-cols h3, .join-step {
+  font-family: var(--font-finger), var(--sans);
+  font-weight: 400;
+  letter-spacing: .05em;
+}
+

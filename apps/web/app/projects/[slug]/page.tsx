@@ -125,7 +125,7 @@ export default async function ProjectPage({ params }: Params) {
 
         <aside className="flex flex-col gap-4">
           <section className="panel p-6">
-            <h2 className="font-mono text-xs tracking-widest text-(color:--muted) uppercase">
+            <h2 className="kicker font-mono text-xs tracking-widest text-(color:--muted) uppercase">
               Tech stack
             </h2>
             <ul className="mt-3 flex list-none flex-wrap gap-1.5 p-0">
@@ -141,7 +141,7 @@ export default async function ProjectPage({ params }: Params) {
               ))}
             </ul>
 
-            <h2 className="mt-6 font-mono text-xs tracking-widest text-(color:--muted) uppercase">
+            <h2 className="kicker mt-6 font-mono text-xs tracking-widest text-(color:--muted) uppercase">
               Issue levels
             </h2>
             <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-(color:--surface-2)">
@@ -182,7 +182,7 @@ export default async function ProjectPage({ params }: Params) {
 
           {project.mentors.length > 0 && (
             <section className="panel p-6">
-              <h2 className="font-mono text-xs tracking-widest text-(color:--muted) uppercase">
+              <h2 className="kicker font-mono text-xs tracking-widest text-(color:--muted) uppercase">
                 Mentors
               </h2>
               <ul className="mt-3 mb-0 list-none space-y-2 p-0 text-sm">
@@ -206,7 +206,7 @@ export default async function ProjectPage({ params }: Params) {
           )}
 
           <section className="panel p-6">
-            <h2 className="font-mono text-xs tracking-widest text-(color:--muted) uppercase">
+            <h2 className="kicker font-mono text-xs tracking-widest text-(color:--muted) uppercase">
               Repositories
             </h2>
             <ul className="mt-3 mb-0 list-none space-y-3 p-0">
