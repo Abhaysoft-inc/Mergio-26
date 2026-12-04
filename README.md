@@ -164,7 +164,7 @@ Organizers can ban a person (`User.bannedAt`, `banReason`), which deletes all of
 
 ### Auth and admin API
 
-JSON endpoints under `/api/v1` (authenticated with the session cookie; writes require `Content-Type: application/json`):
+JSON endpoints under `/api/v1` (authenticated with the session cookie; writes require `Content-Type: application/json`; see [docs/api/notifications.md](docs/api/notifications.md) and [docs/api/email.md](docs/api/email.md)):
 - `GET /auth/github?next=/dashboard` — starts GitHub sign-in and redirects back to `next`
 - `POST /auth/logout` — deletes the current session and clears the cookie (`204`)
 - `GET /me` — returns `{id, githubId, githubLogin, name, email, image, staffRole, roles, registrations, createdAt}`
@@ -172,16 +172,14 @@ JSON endpoints under `/api/v1` (authenticated with the session cookie; writes re
 - `PATCH /notifications/read` — marks the signed-in user's notifications as read (`{"ids": [...]}` or `{"all": true}`), returning `{updatedCount, unreadCount}`
 - `GET /me/notification-preferences` — returns per-category `{inAppEnabled, emailEnabled}` preferences for the signed-in user
 - `PATCH /me/notification-preferences` — updates per-category mute settings (`{"preferences": [{"category": "...", "inAppEnabled"?: boolean, "emailEnabled"?: boolean}]}`)
-- `GET /unsubscribe?token=...` / `POST /unsubscribe?token=...` — one-click HMAC-signed per-category email unsubscribe (no active session required)
+- `GET /unsubscribe?token=...` — validates a signed per-category unsubscribe token without modifying preferences and renders an explicit HTML confirmation form (mail-scanner safe; no active session required)
+- `POST /unsubscribe` — idempotently disables `emailEnabled` for the token's category (`confirm=1` form submission returning HTML, `List-Unsubscribe=One-Click` form body for RFC 8058 returning `{"ok": true, "category"}`, or JSON `{"token": "..."}`)
 - `GET /email/unsubscribe?email=...&token=...` / `POST /email/unsubscribe?email=...&token=...` — global RFC 8058 bulk-email unsubscribe adding the address to `EmailSuppression`
 - `GET /announcements` — returns `{announcements, allowedAudiences}` for published announcements visible to the viewer's eligible audiences (`?audience=...&limit=20`)
-- `GET /admin/announcements` — lists feed announcements and shared drafts (or filter `?status=draft|scheduled|published&limit=100`) for organizers
-- `POST /admin/announcements` — creates a draft, scheduled (`scheduledAt`), or immediately published (`publishNow: true`) announcement with optional email blast (`sendEmail`)
-- `PATCH /admin/announcements/{id}` — edits, pins/unpins, schedules, or immediately publishes an announcement (`409` if altering audience/schedule/email blast after publication)
-- `DELETE /admin/announcements/{id}` — deletes an announcement (organizers only)
 - `POST /projects/{ref}/follow` — idempotently follows a live active-season project by id or slug (`Content-Type: application/json`, e.g. `{}`)
 - `DELETE /projects/{ref}/follow` — idempotently unfollows a project by id or slug (`Content-Type: application/json`, e.g. `{}`)
 - `GET /me/followed-projects` — paginated list of the signed-in user's followed live active-season projects (`?page=1&pageSize=25`)
+- Organizer feed and email announcements are consolidated in `apps/super-admin` at `/emails/announcements` (protected by `requireAdmin()` audit-logged Server Actions; see [docs/api/notifications.md](docs/api/notifications.md) and [docs/api/email.md](docs/api/email.md))
 - `POST /admin/users/{id}/ban` / `DELETE /admin/users/{id}/ban` — ban or unban a user
 - `DELETE /admin/users/{id}/sessions` — revoke all sessions for a user
 - `PUT /admin/users/{id}/staff-role` — set `staffRole` (`"ORGANIZER" | "SUPER_ADMIN" | null`)

@@ -5,9 +5,16 @@ import { renderTemplate } from "@repo/email";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { announcementSchema, countRecipients, sendAnnouncement, sendAnnouncementTest } from "@/lib/emails/announcements";
+import {
+  createSuperAdminFeedAnnouncement,
+  deleteSuperAdminFeedAnnouncement,
+  updateSuperAdminFeedAnnouncement,
+  type AdminAnnouncementItem,
+  type FeedAnnouncementsAdminDb,
+} from "@/lib/emails/feed-announcements";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/dal";
-import { siteUrl } from "@/lib/emails/send";
+import { deliverAfterResponse, siteUrl } from "@/lib/emails/send";
 import {
   cancelEmail,
   previewTemplate,
@@ -165,6 +172,104 @@ export async function deleteAnnouncementAction(id: string) {
   await requireAdmin();
   await prisma.announcement.deleteMany({ where: { id, kind: "EMAIL_CAMPAIGN", status: "DRAFT" } });
   redirect("/emails/announcements");
+}
+
+// ------------------------------------------------------------ feed announcements
+
+export type FeedAnnouncementActionResult =
+  | {
+      ok: true;
+      announcement: AdminAnnouncementItem;
+      notificationCount: number;
+      queuedEmailCount: number;
+    }
+  | { ok: false; error: string };
+
+export async function createFeedAnnouncementAction(
+  rawBody: unknown,
+): Promise<FeedAnnouncementActionResult> {
+  const admin = await requireAdmin();
+  const result = await createSuperAdminFeedAnnouncement(
+    admin,
+    rawBody,
+    prisma as unknown as FeedAnnouncementsAdminDb,
+  );
+  if (!result.ok) return { ok: false, error: result.message };
+
+  deliverAfterResponse(result.emailIds);
+  await audit(
+    admin.id,
+    result.announcement.published ? "PUBLISH_FEED_ANNOUNCEMENT" : "CREATE_FEED_ANNOUNCEMENT",
+    "Announcement",
+    result.announcement.id,
+    {
+      title: result.announcement.title,
+      audience: result.announcement.audience,
+      pinned: result.announcement.pinned,
+      sendEmail: result.announcement.sendEmail,
+      scheduledAt: result.announcement.scheduledAt,
+      notificationCount: result.notificationCount,
+      queuedEmailCount: result.emailIds.length,
+    },
+  );
+  revalidatePath("/emails/announcements");
+  revalidatePath("/emails", "layout");
+  return {
+    ok: true,
+    announcement: result.announcement,
+    notificationCount: result.notificationCount,
+    queuedEmailCount: result.emailIds.length,
+  };
+}
+
+export async function updateFeedAnnouncementAction(
+  id: string,
+  rawBody: unknown,
+): Promise<FeedAnnouncementActionResult> {
+  const admin = await requireAdmin();
+  const result = await updateSuperAdminFeedAnnouncement(
+    admin,
+    id,
+    rawBody,
+    prisma as unknown as FeedAnnouncementsAdminDb,
+  );
+  if (!result.ok) return { ok: false, error: result.message };
+
+  deliverAfterResponse(result.emailIds);
+  await audit(
+    admin.id,
+    result.notificationCount > 0 || result.emailIds.length > 0
+      ? "PUBLISH_FEED_ANNOUNCEMENT"
+      : "UPDATE_FEED_ANNOUNCEMENT",
+    "Announcement",
+    id,
+    rawBody,
+  );
+  revalidatePath("/emails/announcements");
+  revalidatePath("/emails", "layout");
+  return {
+    ok: true,
+    announcement: result.announcement,
+    notificationCount: result.notificationCount,
+    queuedEmailCount: result.emailIds.length,
+  };
+}
+
+export async function deleteFeedAnnouncementAction(
+  id: string,
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const admin = await requireAdmin();
+  const result = await deleteSuperAdminFeedAnnouncement(
+    admin,
+    id,
+    prisma as unknown as FeedAnnouncementsAdminDb,
+  );
+  if (!result.ok) return { ok: false, error: result.message };
+
+  await audit(admin.id, "DELETE_FEED_ANNOUNCEMENT", "Announcement", id);
+  revalidatePath("/emails/announcements");
+  revalidatePath("/emails", "layout");
+  return { ok: true, id: result.id };
 }
 
 // -------------------------------------------------------------- invitations

@@ -1,13 +1,11 @@
 import { prisma } from "@repo/db";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/app/ui";
 import { Markdown } from "@/components/projects/markdown";
 import { AUDIENCE_LABELS, type PublicAnnouncementItem } from "@/lib/announcements-schema";
 import { listPublicAnnouncements } from "@/lib/announcements-service";
 import { getRoles, getSession, getUserRegistrations } from "@/lib/dal";
 import { formatDateTime } from "@/lib/format";
-import { isOrganizer } from "@/lib/roles";
 
 export const metadata: Metadata = {
   title: "Announcements — Mergio",
@@ -66,20 +64,12 @@ export default async function AnnouncementsPage() {
   const announcements = result.ok ? result.announcements : [];
   const pinned = announcements.filter((item) => item.pinned);
   const recent = announcements.filter((item) => !item.pinned);
-  const organizer = session ? isOrganizer(session.user) : false;
 
   return (
     <div className="w-full">
       <PageHeader
         title="Announcements"
         description="Program updates, schedule notices, and role-specific briefings from the organizers."
-        actions={
-          organizer ? (
-            <Link href="/admin/announcements" className="btn btn-ghost btn-sm">
-              Manage announcements
-            </Link>
-          ) : undefined
-        }
       />
 
       {announcements.length === 0 ? (

@@ -557,8 +557,8 @@ model NotificationPreference {
 }
 
 // ---------------------------------------------------------------------------
-// Unified organizer announcements: supports PR #111 email campaigns (/admin/emails/announcements)
-// and F-13 in-app announcement feed, scheduling, pinning, and notifications (/announcements, /admin/announcements).
+// Unified organizer announcements: supports email campaigns and F-13 in-app announcement feed,
+// scheduling, pinning, and notifications (/emails/announcements in super-admin; /announcements in web).
 // ---------------------------------------------------------------------------
 
 enum AnnouncementAudience {

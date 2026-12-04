@@ -22,7 +22,6 @@ export default async function OutboxEmailPage({ params }: { params: Promise<{ id
   });
   if (!email) notFound();
 
-  const webBaseUrl = (process.env.NEXT_PUBLIC_WEB_URL || "").replace(/\/$/, "");
   const facts: [string, React.ReactNode][] = [
     ["To", email.toEmail],
     ["Category", email.category],
@@ -35,25 +34,17 @@ export default async function OutboxEmailPage({ params }: { params: Promise<{ id
     ...(email.announcement
       ? ([[
           "Announcement",
-          email.announcement.kind === "FEED" ? (
-            webBaseUrl ? (
-              <a
-                key="a"
-                href={`${webBaseUrl}/admin/announcements#${email.announcement.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-(color:--ice) hover:underline"
-              >
-                {email.announcement.subject}
-              </a>
-            ) : (
-              <span key="a">{email.announcement.subject}</span>
-            )
-          ) : (
-            <Link key="a" href={`/emails/announcements/${email.announcement.id}`} className="text-(color:--ice) hover:underline">
-              {email.announcement.subject}
-            </Link>
-          ),
+          <Link
+            key="a"
+            href={
+              email.announcement.kind === "FEED"
+                ? `/emails/announcements#feed-${email.announcement.id}`
+                : `/emails/announcements/${email.announcement.id}`
+            }
+            className="text-(color:--ice) hover:underline"
+          >
+            {email.announcement.subject}
+          </Link>,
         ]] as [string, React.ReactNode][])
       : []),
   ];

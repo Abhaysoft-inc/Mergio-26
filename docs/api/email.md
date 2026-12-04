@@ -5,8 +5,8 @@ Mergio's email (F-13, partly) lives in four places:
 | Where | What |
 | --- | --- |
 | `packages/email` | Templates (`src/templates.ts`, including scoring/badge/dispute notifications), the renderer, unsubscribe tokens, and the outbox: queueing and sending through Resend (`src/server`). |
-| `apps/web` | Queues emails in the triggering transaction (project/registration decisions, welcome emails, dispute updates) and triggers non-blocking post-response fast-path delivery unless `EMAIL_FAST_PATH="false"`. Handles invitation links (`/invite/<token>`), unsubscribes, and feed announcements (`/admin/announcements`). |
-| `apps/super-admin` | The organizer email pages at `/emails` on the admin panel (`admin.mergio.in`): outbox, templates, email announcements, and maintainer invitations. Queues campaigns and invitations and writes audit-trail entries. |
+| `apps/web` | Queues emails in the triggering transaction (project/registration decisions, welcome emails, dispute updates) and triggers non-blocking post-response fast-path delivery unless `EMAIL_FAST_PATH="false"`. Handles invitation links (`/invite/<token>`), per-category and global unsubscribes, and public announcements (`/announcements`, `/api/v1/announcements`). |
+| `apps/super-admin` | The organizer email and announcements pages at `/emails` on the admin panel (`admin.mergio.in`): outbox, templates, consolidated feed & email announcements (`/emails/announcements`), and maintainer invitations. Queues campaigns, publishes/schedules feed announcements, invites maintainers, and writes audit-trail entries. |
 | `apps/backend` worker | Every 15 s: publishes due scheduled announcements, recovers stale `SENDING` locks, retries failed emails within `EMAIL_DAILY_LIMIT`, sends bulk announcements/invitations/weekly digests, and expires emails unsent for 7 days. |
 
 An email is written to `EmailOutbox` in the same transaction as the change it reports (with `skipDuplicates` when `dedupeKey` is provided so duplicate events never abort transactions). Sending claims rows atomically via `FOR UPDATE SKIP LOCKED` -> `SENDING` (`lockedAt`), skips banned recipients and suppressed addresses on bulk mail, and sends to Resend with the outbox id as `Idempotency-Key` and a 15 s request timeout, so an email is sent at most once even when web apps and workers run concurrently. Failures are retried with back-off (1, 2, 4, 8 min …) up to 5 tries; Resend 4xx answers other than 408/409/425/429 fail at once.
@@ -62,17 +62,20 @@ from the `List-Unsubscribe` header. No session, no body.
 
 The token is `base64url(HMAC-SHA256(BETTER_AUTH_SECRET, "unsubscribe:" + lower-case email))`.
 
-### `GET /api/v1/unsubscribe?token={token}` / `POST /api/v1/unsubscribe?token={token}`
+### `GET /api/v1/unsubscribe?token={token}` / `POST /api/v1/unsubscribe`
 
-Per-category one-click unsubscribe for notification emails (`pr-scored`, `announcement`, `weekly-digest`, etc.), signed via `@repo/db/unsubscribe` (`HMAC-SHA256` over `(userId, category)`). Updates `NotificationPreference` for that category without requiring an active session or exposing user IDs.
+Per-category unsubscribe for notification emails (`pr-scored`, `announcement`, `weekly-digest`, etc.), signed via `@repo/db/unsubscribe` (`HMAC-SHA256` over `(userId, category)`). Updates `NotificationPreference` (`emailEnabled: false`) for that category without requiring an active session or exposing user IDs/emails.
 
-## Organizer pages (server actions & API routes)
+- **`GET /api/v1/unsubscribe?token={token}`**: validates the HMAC token without mutating preferences and renders an explicit HTML confirmation form (`POST /api/v1/unsubscribe` with `confirm=1`), preventing email security scanners and link prefetchers from mutating preferences. Sets `Cache-Control: no-store`.
+- **`POST /api/v1/unsubscribe`**: idempotently disables `emailEnabled` for the signed category. Accepts `token` via query string (`?token=...`), `application/x-www-form-urlencoded` body, or JSON body (`{"token": "..."}`). Form submissions from the `GET` page (`confirm=1` without `List-Unsubscribe`) return an HTML `"Unsubscribed"` confirmation page (`200`); RFC 8058 `List-Unsubscribe=One-Click` POSTs and JSON/API POSTs return `200` `{"ok": true, "category": "..."}` (or `400` on missing/invalid tokens).
 
-Email administration lives under `/emails` in the admin panel (`apps/super-admin`, `admin.mergio.in`) and feed announcements live under `/admin/announcements` (`apps/web`), all protected by `requireAdmin()` (every page/action/route; `super-admin` actions also write audit-trail entries). Both apps need the same `RESEND_API_KEY` (when fast-path is enabled), `EMAIL_FROM`, `EMAIL_DAILY_LIMIT`, and `BETTER_AUTH_URL` pointing at `mergio.in` so links in emails and signed unsubscribe links resolve to the web app:
+## Organizer pages (server actions)
+
+All organizer email and announcement administration lives under `/emails` in the admin panel (`apps/super-admin`, `admin.mergio.in`), protected by `requireAdmin()` (every page/action writes audit-trail entries; the legacy `apps/web` `/admin/announcements` page and `/api/v1/admin/announcements` routes were removed and consolidated here). Both `apps/web` and `apps/super-admin` need the same `RESEND_API_KEY` (when fast-path is enabled), `EMAIL_FROM`, `EMAIL_DAILY_LIMIT`, and `BETTER_AUTH_URL` pointing at `mergio.in` so links in emails and signed unsubscribe links resolve to the web app:
 
 - **Outbox**: every email, filter by status (`PENDING`, `SENDING`, `SENT`, `FAILED`, `CANCELLED`) or category, search; open one to see it as sent, retry a failed or cancelled one, send a pending one now, or cancel it.
 - **Templates**: edit subject and body of each automatic email with a live preview, send a test to yourself, switch an email off, or reset it to the default (`EmailTemplate` stores only edits).
-- **Announcements**: email campaigns (`/emails/announcements` in `super-admin`) and public/in-app feed announcements (`/admin/announcements` in `web`, with scheduling & pinning) targeting `EVERYONE`, `CONTRIBUTORS`, `MAINTAINERS`, `PROJECT_ADMINS`, or `MENTORS`.
+- **Announcements** (`/emails/announcements` in `super-admin`): manages both **Feed & Notification Announcements** (`kind: "FEED"`, with drafts, scheduling, pinning, optional notification/email dispatch via `createFeedAnnouncementAction` / `updateFeedAnnouncementAction` / `deleteFeedAnnouncementAction`) and **Email Campaigns** (`kind: "EMAIL_CAMPAIGN"` via `sendAnnouncementAction`), targeting `EVERYONE`, `CONTRIBUTORS`, `MAINTAINERS`, `PROJECT_ADMINS`, or `MENTORS`. See [docs/api/notifications.md](./notifications.md).
 - **Invitations**: invite maintainers by email (one per line: `email, name, repo`), follow each
   invitation (invited → registered → submitted → approved), remind (new link) or revoke.
 
