@@ -252,4 +252,3 @@ All project workflows can be triggered from the monorepo root:
 
 For partnerships, institutional participation, or project submissions, connect with the organizing committee through the official community channels linked on the portal.
 
-Contact Email:
