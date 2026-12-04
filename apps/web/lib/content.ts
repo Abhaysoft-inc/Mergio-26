@@ -38,7 +38,11 @@ export function accountLink(viewer: Viewer) {
   }
 }
 
-export const navItems = [
+/** Flip to true when registration opens: the hero's "coming soon" badge and pill follow it. */
+export const registrationsOpen = false;
+
+/** Every section on the landing page, in order (the footer lists them all). */
+export const sectionLinks = [
   { id: "about", label: "About" },
   { id: "how", label: "How it works" },
   { id: "scoring", label: "Scoring" },
@@ -46,6 +50,10 @@ export const navItems = [
   { id: "prizes", label: "Prizes" },
   { id: "faq", label: "FAQ" },
 ] as const;
+
+/** The header's section links: About and How it works sit right below the hero, so they're left out
+ * to keep the bar short. */
+export const navItems = sectionLinks.filter(({ id }) => id !== "about" && id !== "how");
 
 export const heroHighlights = [
   "One month",
@@ -313,7 +321,7 @@ export const footerColumns = [
   {
     title: "Program",
     links: [
-      ...navItems.map(({ id, label }) => ({ label, href: `#${id}` })),
+      ...sectionLinks.map(({ id, label }) => ({ label, href: `#${id}` })),
       { label: "Projects", href: links.projects },
       { label: "Leaderboard", href: links.leaderboard },
     ],

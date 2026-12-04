@@ -4,6 +4,8 @@ import { pine } from "./art/drift";
 import { SnowLedge } from "./art/snow-ledge";
 import { Icon } from "./icon";
 import { Eyebrow } from "./section-head";
+import { RepoArt } from "./art/badge-art";
+import { IdBadge } from "./id-badge";
 
 // "mergio:level-2" -> "label l2", so each level gets its own colour.
 const labelClass = (label: string) =>
@@ -136,6 +138,14 @@ function PanelScene() {
 export function Maintainers() {
   return (
     <section className="section" id="maintainers">
+      <IdBadge
+        side="left"
+        art={<RepoArt />}
+        title={["Bring your", "repo"]}
+        sub="Meet keen new contributors"
+        foot="Maintainers"
+        label="Bring your repo and meet keen new contributors."
+      />
       <div className="wrap">
         <div className="maint panel panel-featured reveal">
           <Crystal className="m1" />

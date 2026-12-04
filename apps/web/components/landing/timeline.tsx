@@ -2,6 +2,8 @@ import type { CSSProperties } from "react";
 import { timeline } from "@/lib/content";
 import { Icon } from "./icon";
 import { SectionHead } from "./section-head";
+import { CalendarArt } from "./art/badge-art";
+import { IdBadge } from "./id-badge";
 
 // Snow drifting over the top edge of each stage card.
 function SnowCap() {
@@ -28,6 +30,14 @@ export function Timeline() {
 
   return (
     <section className="section" id="timeline">
+      <IdBadge
+        side="left"
+        art={<CalendarArt />}
+        title={["One month,", "all in"]}
+        sub="Code all winter long"
+        foot="Timeline"
+        label="One month, all in: code all winter long."
+      />
       <div className="aurora soft alt" aria-hidden="true" />
       <div className="wrap">
         <SectionHead

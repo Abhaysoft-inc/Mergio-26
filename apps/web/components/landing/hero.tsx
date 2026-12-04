@@ -1,10 +1,12 @@
-import { accountLink, heroHighlights, links, type Viewer } from "@/lib/content";
+import { accountLink, heroHighlights, links, registrationsOpen, type Viewer } from "@/lib/content";
 import { DayClouds } from "./art/day-clouds";
 import { HeroTrees } from "./art/hero-trees";
 import { Horizon } from "./art/horizon";
 import { Moon } from "./art/moon";
 import { Stars } from "./art/stars";
 import { WinterScene } from "./art/winter-scene";
+import { CoderArt } from "./art/badge-art";
+import { IdBadge } from "./id-badge";
 import { Icon } from "./icon";
 import { HeroSnow } from "./snow";
 import { GdgLogo } from "./gdg-logo";
@@ -22,10 +24,22 @@ export function Hero({ viewer }: { viewer: Viewer }) {
       <HeroTrees />
       <HeroSnow />
       <WinterScene />
+      {!registrationsOpen && (
+        <IdBadge
+          side="left"
+          trigger="load"
+          art={<CoderArt />}
+          title={["Coming", "soon"]}
+          sub="Registrations open soon"
+          foot="Winter edition"
+          label="Mergio, winter edition: coming soon. Registrations open soon."
+        />
+      )}
 
       <div className="wrap hero-inner">
         <span className="pill">
-          <b>Winter edition</b>Registrations opening soon
+          <b>Winter edition</b>
+          {registrationsOpen ? "Registrations are open" : "Registrations opening soon"}
         </span>
         <GdgLogo className="presents-logo" />
         <p className="presents">presents</p>

@@ -7,6 +7,8 @@ import {
 import { Drift } from "./art/drift";
 import { Icon } from "./icon";
 import { SectionHead } from "./section-head";
+import { GiftArt } from "./art/badge-art";
+import { IdBadge } from "./id-badge";
 
 // Three award cards, each topped with a little winter scene. The contributors card comes first
 // in the markup (and on phones); on desktop it sits in the middle and rises above the others.
@@ -14,6 +16,14 @@ export function Prizes() {
   const { contributors, maintainers, everyone, sponsor } = prizes;
   return (
     <section className="section has-scene" id="prizes">
+      <IdBadge
+        side="right"
+        art={<GiftArt />}
+        title={["Swag &", "glory"]}
+        sub="Prizes for top contributors"
+        foot="Prizes"
+        label="Swag and glory: prizes for top contributors."
+      />
       <div className="aurora soft" aria-hidden="true" />
       <Drift />
       <div className="wrap">

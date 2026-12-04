@@ -2,12 +2,22 @@ import { about, accountLink, type Viewer } from "@/lib/content";
 import { SnowLedge } from "./art/snow-ledge";
 import { Icon } from "./icon";
 import { SectionHead } from "./section-head";
+import { LaptopArt } from "./art/badge-art";
+import { IdBadge } from "./id-badge";
 
 // One frosted card with the key numbers and the ways to join.
 export function About({ viewer }: { viewer: Viewer }) {
   const account = accountLink(viewer);
   return (
     <section className="section" id="about">
+      <IdBadge
+        side="right"
+        art={<LaptopArt />}
+        title={["Code in", "the open"]}
+        sub="Learn by building real projects"
+        foot="About Mergio"
+        label="Code in the open: learn by building real projects."
+      />
       <div className="aurora soft bright" aria-hidden="true" />
       <div className="wrap">
         <SectionHead
