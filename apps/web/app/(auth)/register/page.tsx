@@ -10,6 +10,8 @@ import { ROLES, parseRole, roleInfo, type RoleName } from "@/lib/registration";
 import { signInWithGitHub, signOutAction } from "../actions";
 import { RegisterForm } from "./register-form";
 import { GdgLogo } from "@/components/landing/gdg-logo";
+import { cookies } from "next/headers";
+import { findInvitationByToken, INVITE_COOKIE } from "@/lib/invitations";
 
 export const metadata: Metadata = {
   title: "Register — Mergio",
@@ -120,6 +122,8 @@ export default async function RegisterPage({
   }
 
   const { user } = session;
+  // Came through a maintainer invitation: pre-fill the repo it named.
+  const invitation = await findInvitationByToken((await cookies()).get(INVITE_COOKIE)?.value);
   const [profile, registrations, githubLogin] = await Promise.all([
     prisma.profile.findUnique({ where: { userId: user.id } }),
     prisma.registration.findMany({
@@ -172,6 +176,7 @@ export default async function RegisterPage({
           phone: profile?.phone ?? "",
           discord: profile?.discord ?? "",
           updatesOptIn: profile?.updatesOptIn ?? false,
+          repoUrl: invitation?.repoUrl ?? undefined,
         }}
         heldRoles={registrations.map((registration) => registration.role)}
         preselect={preselect}

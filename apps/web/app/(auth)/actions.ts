@@ -2,11 +2,13 @@
 
 import { prisma } from "@repo/db";
 import { enqueueJobs } from "@repo/scoring/server";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { refreshLeaderboardUsers, resolveCollege } from "@/lib/colleges";
 import { getSession } from "@/lib/dal";
+import { deliverAfterResponse, firstNameOf, queueEmail, siteUrl } from "@/lib/email";
+import { acceptInvitations, INVITE_COOKIE } from "@/lib/invitations";
 import { linkMentorInvites } from "@/lib/mentor-service";
 import { githubSignInUrl } from "@/lib/sign-in";
 import {
@@ -122,6 +124,29 @@ export async function registerAction(
   await refreshLeaderboardUsers([userId], left);
   // Project admins may have invited this GitHub login as a mentor before they signed up.
   await linkMentorInvites(session.user);
+
+  // An organizer may have invited them as a maintainer (by link or by email address).
+  if (newRoles.includes("MAINTAINER")) {
+    const cookieStore = await cookies();
+    await acceptInvitations(session.user, cookieStore.get(INVITE_COOKIE)?.value ?? null);
+    cookieStore.delete(INVITE_COOKIE);
+  }
+
+  // A welcome email for each role they just took on.
+  const welcomeIds = await Promise.all(
+    newRoles.map((role) =>
+      queueEmail(prisma, `welcome.${role.toLowerCase()}`, {
+        toEmail: session.user.email,
+        toUserId: userId,
+        vars: {
+          firstName: firstNameOf(session.user.name),
+          dashboardUrl: `${siteUrl()}/dashboard`,
+          submitUrl: `${siteUrl()}/projects/new`,
+        },
+      }),
+    ),
+  );
+  deliverAfterResponse(welcomeIds);
 
   redirect("/dashboard");
 }

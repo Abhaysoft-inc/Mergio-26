@@ -680,19 +680,17 @@ export async function decideRepo(
         publicReason: reason,
       },
     });
-    return queueEmail(tx, {
-      toEmail: repo.project.owner.email,
-      toUserId: repo.project.owner.id,
-      category: "project-repo",
-      ...repoDecisionEmail({
-        project: repo.project,
-        repo: fullName,
-        accept,
-        reason,
-      }),
-    });
+    const email = repoDecisionEmail({ project: repo.project, repo: fullName, accept, reason });
+    // undefined (not null) means "nobody else decided meanwhile", even if the template is off.
+    return (
+      (await queueEmail(tx, email.key, {
+        toEmail: repo.project.owner.email,
+        toUserId: repo.project.owner.id,
+        vars: email.vars,
+      })) ?? undefined
+    );
   });
-  if (!emailId)
+  if (emailId === null)
     return fail(
       409,
       "Someone decided on this repo meanwhile. Reload to see it.",

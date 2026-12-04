@@ -134,3 +134,7 @@ Logs: `docker compose logs -f backend` (in `deploy/`).
 All in `/opt/mergio/backend.env` (template: `backend.env.example`); restart after a change
 with `docker compose up -d`. Without the GitHub App ID and key the API still runs, and sync
 jobs wait in the queue until they are set.
+
+Email: set `RESEND_API_KEY`, `EMAIL_FROM` and `EMAIL_DAILY_LIMIT` here too (same key and sender
+as the web app on Vercel). The worker then retries failed emails and sends announcements and
+invitations in batches; without a key they stay queued. See `docs/api/email.md`.

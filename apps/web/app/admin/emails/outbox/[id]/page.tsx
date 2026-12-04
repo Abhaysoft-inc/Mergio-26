@@ -1,0 +1,88 @@
+import { prisma } from "@repo/db";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireAdmin } from "@/lib/dal";
+import { formatDateTime } from "@/lib/format";
+import { ActionButton, EmailFrame } from "../../action-button";
+import { cancelEmailAction, retryEmailAction } from "../../actions";
+import { StatusBadge } from "../../tabs";
+
+export const metadata: Metadata = { title: "Email — Mergio" };
+
+export default async function OutboxEmailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
+  const { id } = await params;
+  const email = await prisma.emailOutbox.findUnique({
+    where: { id },
+    include: {
+      announcement: { select: { id: true, subject: true } },
+      invitation: { select: { id: true, email: true } },
+    },
+  });
+  if (!email) notFound();
+
+  const facts: [string, React.ReactNode][] = [
+    ["To", email.toEmail],
+    ["Category", email.category],
+    ["Template", email.templateKey ?? "—"],
+    ["Kind", email.kind === "BULK" ? "Bulk (has unsubscribe link)" : "Transactional"],
+    ["Queued", formatDateTime(email.createdAt)],
+    ["Sent", email.sentAt ? formatDateTime(email.sentAt) : "—"],
+    ["Tries", String(email.attempts)],
+    ...(email.status === "PENDING" ? ([["Next try", formatDateTime(email.nextAttemptAt)]] as [string, string][]) : []),
+    ...(email.announcement
+      ? ([[
+          "Announcement",
+          <Link key="a" href={`/admin/emails/announcements/${email.announcement.id}`} className="text-(color:--ice) hover:underline">
+            {email.announcement.subject}
+          </Link>,
+        ]] as [string, React.ReactNode][])
+      : []),
+  ];
+
+  return (
+    <div className="w-full">
+      <Link href="/admin/emails" className="text-sm text-(color:--muted) hover:text-(color:--text)">
+        ← Outbox
+      </Link>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <StatusBadge status={email.status} />
+        <h1 className="m-0 text-2xl font-semibold tracking-tight">{email.subject}</h1>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {email.status !== "SENT" && (
+          <ActionButton action={retryEmailAction.bind(null, email.id)} label={email.status === "PENDING" ? "Send now" : "Retry"} variant="primary" />
+        )}
+        {email.status === "PENDING" && (
+          <ActionButton action={cancelEmailAction.bind(null, email.id)} label="Cancel" variant="danger" confirm="Cancel this email? It won't be sent." />
+        )}
+      </div>
+
+      {email.lastError && email.status !== "SENT" && (
+        <p className="form-alert mt-4" role="alert">
+          {email.lastError}
+        </p>
+      )}
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[280px_1fr]">
+        <dl className="panel m-0 p-5 text-sm">
+          {facts.map(([label, value]) => (
+            <div key={label} className="mb-3 last:mb-0">
+              <dt className="text-xs text-(color:--muted)">{label}</dt>
+              <dd className="m-0 mt-0.5 break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div>
+          <EmailFrame html={email.html} title={`Email to ${email.toEmail}`} />
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm text-(color:--muted)">Plain-text version</summary>
+            <pre className="panel mt-2 overflow-x-auto p-4 text-xs whitespace-pre-wrap">{email.text}</pre>
+          </details>
+        </div>
+      </div>
+    </div>
+  );
+}

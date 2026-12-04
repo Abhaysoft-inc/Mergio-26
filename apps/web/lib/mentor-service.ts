@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma, Prisma, type RegistrationStatus } from "@repo/db";
 import { enqueueJobs, projectStaffIds } from "@repo/scoring/server";
-import { deliverAfterResponse, escapeHtml, queueEmail } from "./email";
+import { deliverAfterResponse, firstNameOf, queueEmail } from "./email";
 import { flagSchema, mentorLoginSchema, type FlagFormState, type MentorState } from "./mentoring";
 import type { Actor, Failure, Result } from "./project-service";
 
@@ -152,25 +152,20 @@ export async function reviewParticipant(
       where: { id: registration.id },
       data: { status: decision, reviewedAt: new Date(), reviewedById: admin.id },
     });
-    const approved = decision === "APPROVED";
-    const subject = approved
-      ? `You're approved as a Mergio ${roleName}`
-      : `Your Mergio ${roleName} registration`;
-    const body = approved
-      ? `You're approved as a ${roleName} for Mergio. ${
-          registration.role === "MENTOR"
-            ? "Once a project admin adds you to their project, its review queue appears on your dashboard."
-            : "You can submit your project from your dashboard."
-        }`
-      : `Thanks for registering as a ${roleName} for Mergio. The team couldn't approve it this time. You can still take part as a contributor.`;
-    const url = `${siteUrl()}/dashboard`;
-    return queueEmail(tx, {
+    const key =
+      decision === "REJECTED"
+        ? "registration.rejected"
+        : registration.role === "MENTOR"
+          ? "registration.mentor_approved"
+          : "registration.maintainer_approved";
+    return queueEmail(tx, key, {
       toEmail: registration.user.email,
       toUserId: registration.user.id,
-      category: "registration-status",
-      subject,
-      text: `Hi ${registration.user.name},\n\n${body}\n\n${url}\n`,
-      html: `<p>Hi ${escapeHtml(registration.user.name)},</p><p>${escapeHtml(body)}</p><p><a href="${url}">Open your dashboard</a></p>`,
+      vars: {
+        firstName: firstNameOf(registration.user.name),
+        role: roleName,
+        dashboardUrl: `${siteUrl()}/dashboard`,
+      },
     });
   });
   deliverAfterResponse([emailId]);

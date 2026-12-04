@@ -55,23 +55,28 @@ model User {
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
-  sessions       Session[]
-  accounts       Account[]
-  profile        Profile?
-  registrations  Registration[]
-  projects       Project[]
-  reviews        ProjectReview[]
-  emails         EmailOutbox[]
-  pullRequests   PullRequest[]
-  scoreEvents    ScoreEvent[]
-  badges         UserBadge[]
-  disputes       Dispute[]
-  mentorships    ProjectMentor[]
-  mentorPoints   MentorPointEvent[]
-  flagsRaised    Flag[]             @relation("FlagReporter")
-  flagsReceived  Flag[]             @relation("FlagTarget")
-  collegeAliases CollegeAlias[]
-  auditLogsActed AuditLog[]         @relation("AuditActor")
+  sessions             Session[]
+  accounts             Account[]
+  profile              Profile?
+  registrations        Registration[]
+  projects             Project[]
+  reviews              ProjectReview[]
+  emails               EmailOutbox[]
+  pullRequests         PullRequest[]
+  scoreEvents          ScoreEvent[]
+  badges               UserBadge[]
+  disputes             Dispute[]
+  mentorships          ProjectMentor[]
+  mentorPoints         MentorPointEvent[]
+  flagsRaised          Flag[]                 @relation("FlagReporter")
+  flagsReceived        Flag[]                 @relation("FlagTarget")
+  collegeAliases       CollegeAlias[]
+  auditLogsActed       AuditLog[]             @relation("AuditActor")
+  emailTemplatesEdited EmailTemplate[]        @relation("EmailTemplateEditor")
+  announcementsCreated Announcement[]         @relation("AnnouncementCreator")
+  announcementsSent    Announcement[]         @relation("AnnouncementSender")
+  invitationsSent      MaintainerInvitation[] @relation("InvitationSender")
+  invitationsAccepted  MaintainerInvitation[] @relation("InvitationUser")
 }
 
 model Session {
@@ -336,13 +341,14 @@ model Project {
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
-  season     Season          @relation(fields: [seasonId], references: [id])
-  owner      User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  copiedFrom Project?        @relation("ProjectCopies", fields: [copiedFromId], references: [id], onDelete: SetNull)
-  copies     Project[]       @relation("ProjectCopies")
-  repos      ProjectRepo[]
-  reviews    ProjectReview[]
-  mentors    ProjectMentor[]
+  season      Season                 @relation(fields: [seasonId], references: [id])
+  owner       User                   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  copiedFrom  Project?               @relation("ProjectCopies", fields: [copiedFromId], references: [id], onDelete: SetNull)
+  copies      Project[]              @relation("ProjectCopies")
+  repos       ProjectRepo[]
+  reviews     ProjectReview[]
+  mentors     ProjectMentor[]
+  invitations MaintainerInvitation[]
 
   @@unique([seasonId, slug])
   @@index([seasonId, status])
@@ -415,26 +421,150 @@ enum EmailStatus {
   PENDING
   SENT
   FAILED
+  // Stopped by an organizer, or expired after a week unsent.
+  CANCELLED
+}
+
+// TRANSACTIONAL: about the person's own account or project; always sent. BULK: announcements and
+// invitations; carry an unsubscribe link, skip suppressed addresses, and go after transactional ones.
+enum EmailKind {
+  TRANSACTIONAL
+  BULK
 }
 
 model EmailOutbox {
-  id        String      @id @default(cuid())
-  toEmail   String
-  toUserId  String?
+  id             String      @id @default(cuid())
+  toEmail        String
+  toUserId       String?
   // What the email is about, e.g. "project-status", so F-13 can honour per-category mutes.
-  category  String
-  subject   String
-  text      String
-  html      String
-  status    EmailStatus @default(PENDING)
-  attempts  Int         @default(0)
-  lastError String?
-  sentAt    DateTime?
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  category       String
+  subject        String
+  text           String
+  html           String
+  status         EmailStatus @default(PENDING)
+  attempts       Int         @default(0)
+  lastError      String?
+  sentAt         DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  // The template it was rendered from (see packages/email/src/templates.ts), if any.
+  templateKey    String?
+  kind           EmailKind   @default(TRANSACTIONAL)
+  // Sent as the List-Unsubscribe header (BULK only).
+  unsubscribeUrl String?
+  // Not tried before this time: retry back-off, and a lease while one sender is sending it.
+  nextAttemptAt  DateTime    @default(now())
+  announcementId String?
+  invitationId   String?
 
-  toUser User? @relation(fields: [toUserId], references: [id], onDelete: SetNull)
+  toUser       User?                 @relation(fields: [toUserId], references: [id], onDelete: SetNull)
+  announcement Announcement?         @relation(fields: [announcementId], references: [id], onDelete: SetNull)
+  invitation   MaintainerInvitation? @relation(fields: [invitationId], references: [id], onDelete: SetNull)
 
+  @@index([status, createdAt])
+  @@index([status, nextAttemptAt])
+  @@index([announcementId])
+  @@index([invitationId])
+}
+
+// An organizer's edit of a default email template (packages/email/src/templates.ts). No row means
+// the default is used; "Reset to default" deletes the row.
+model EmailTemplate {
+  key         String   @id
+  subject     String
+  body        String
+  // A disabled template's email is not sent at all.
+  enabled     Boolean  @default(true)
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation("EmailTemplateEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+// Addresses that unsubscribed (or bounced): they get no BULK email (announcements, invitations).
+model EmailSuppression {
+  // Lower-case.
+  email     String   @id
+  reason    String
+  createdAt DateTime @default(now())
+}
+
+enum AnnouncementAudience {
+  EVERYONE
+  CONTRIBUTORS
+  MENTORS
+  MAINTAINERS
+}
+
+enum AnnouncementStatus {
+  DRAFT
+  SENT
+}
+
+// An email to a group of registered people, written in /admin/emails/announcements.
+model Announcement {
+  id             String               @id @default(cuid())
+  subject        String
+  // Same markup as email templates.
+  body           String
+  audience       AnnouncementAudience
+  // Only people who ticked "Email me ... about important dates" at registration.
+  optedInOnly    Boolean              @default(true)
+  status         AnnouncementStatus   @default(DRAFT)
+  recipientCount Int?
+  createdById    String?
+  sentById       String?
+  sentAt         DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  createdBy User?         @relation("AnnouncementCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  sentBy    User?         @relation("AnnouncementSender", fields: [sentById], references: [id], onDelete: SetNull)
+  emails    EmailOutbox[]
+
+  @@index([status, createdAt])
+}
+
+enum InvitationStatus {
+  // Email sent, link not used yet.
+  INVITED
+  // Signed up through the link (or with the invited address) and registered as a maintainer.
+  REGISTERED
+  // Submitted a project for review.
+  SUBMITTED
+  // Their project was approved.
+  APPROVED
+  REVOKED
+}
+
+// An organizer's invitation to an open-source maintainer to join with their project.
+model MaintainerInvitation {
+  id          String           @id @default(cuid())
+  // Lower-case.
+  email       String
+  name        String?
+  repoUrl     String?
+  note        String?
+  // SHA-256 of the token in the invitation link; the token itself is never stored.
+  tokenHash   String           @unique
+  status      InvitationStatus @default(INVITED)
+  invitedById String?
+  userId      String?
+  projectId   String?
+  sentCount   Int              @default(1)
+  lastSentAt  DateTime         @default(now())
+  acceptedAt  DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  invitedBy User?         @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: SetNull)
+  user      User?         @relation("InvitationUser", fields: [userId], references: [id], onDelete: SetNull)
+  project   Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  emails    EmailOutbox[]
+
+  @@index([email])
+  @@index([userId])
   @@index([status, createdAt])
 }
 
@@ -445,23 +575,23 @@ model EmailOutbox {
 
 // Every webhook GitHub sends. The delivery id is the key, so redeliveries are ignored.
 model WebhookDelivery {
-  id                String               @id
-  event             String
-  action            String?
-  githubRepoId      BigInt?
-  installationId    BigInt?
-  payload           Json
-  receivedAt        DateTime             @default(now())
+  id             String   @id
+  event          String
+  action         String?
+  githubRepoId   BigInt?
+  installationId BigInt?
+  payload        Json
+  receivedAt     DateTime @default(now())
 
   // Webhook monitoring & replay fields
   installationRefId String?
   status            Int?
-  success           Boolean              @default(true)
+  success           Boolean  @default(true)
   responseBody      String?
   durationMs        Int?
-  deliveredAt       DateTime             @default(now())
+  deliveredAt       DateTime @default(now())
 
-  installation      WebhookInstallation? @relation(fields: [installationRefId], references: [id], onDelete: Cascade)
+  installation WebhookInstallation? @relation(fields: [installationRefId], references: [id], onDelete: Cascade)
 
   @@index([receivedAt])
   @@index([installationRefId, deliveredAt])
@@ -918,21 +1048,21 @@ model LeaderboardSnapshotEntry {
 // ---------------------------------------------------------------------------
 
 model AuditLog {
-  id         String   @id @default(cuid())
+  id        String   @id @default(cuid())
   // The admin who performed the action.
-  actorId    String
+  actorId   String
   // Human-readable action name, e.g. "APPROVE_REGISTRATION", "BAN_USER", "ADJUST_SCORE".
-  action     String
+  action    String
   // The Prisma model/table this action touched, e.g. "Registration", "User", "Score".
-  entity     String
+  entity    String
   // The primary key of the affected row.
-  entityId   String
+  entityId  String
   // Full snapshots so the log is self-contained even if the row changes later.
-  before     Json?
-  after      Json?
+  before    Json?
+  after     Json?
   // Optional free-text note (required for certain actions like score adjustments).
-  reason     String?
-  createdAt  DateTime @default(now())
+  reason    String?
+  createdAt DateTime @default(now())
 
   actor User @relation("AuditActor", fields: [actorId], references: [id])
 
@@ -947,20 +1077,20 @@ model AuditLog {
 // ---------------------------------------------------------------------------
 
 model Event {
-  id          String    @id @default(cuid())
+  id          String   @id @default(cuid())
   seasonId    String
-  name        String    // e.g. "Week 1 Sprint"
-  slug        String    // URL-safe, unique within a season
+  name        String // e.g. "Week 1 Sprint"
+  slug        String // URL-safe, unique within a season
   description String?
   startsAt    DateTime
   endsAt      DateTime
-  isActive    Boolean   @default(false)
+  isActive    Boolean  @default(false)
   // Per-event config overrides (scoring multipliers, labels, etc.)
-  config      Json      @default("{}")
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  config      Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  season  Season  @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  season Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
 
   @@unique([seasonId, slug])
   @@index([seasonId])
@@ -989,19 +1119,18 @@ model SeasonChangeLog {
 // ---------------------------------------------------------------------------
 
 model WebhookInstallation {
-  id              String    @id @default(cuid())
+  id            String   @id @default(cuid())
   // GitHub's own installation id (numeric, stored as string to avoid bigint issues).
-  githubId        String    @unique
+  githubId      String   @unique
   // The GitHub account (org or user) that installed the app.
-  accountLogin    String
-  accountType     String    // "Organization" | "User"
+  accountLogin  String
+  accountType   String // "Organization" | "User"
   // Repository full names covered by this installation (may be a subset).
-  repoFullNames   String[]  @default([])
+  repoFullNames String[] @default([])
   // Whether the installation is currently active.
-  isActive        Boolean   @default(true)
-  installedAt     DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  isActive      Boolean  @default(true)
+  installedAt   DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   deliveries WebhookDelivery[]
 }
-

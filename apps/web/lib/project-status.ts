@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma, type ProjectStatus } from "@repo/db";
-import { deliverAfterResponse, escapeHtml, queueEmail } from "./email";
+import { deliverAfterResponse, firstNameOf, queueEmail } from "./email";
 import { statusInfo } from "./projects";
 
 // Every project status change goes through changeProjectStatus(): it checks the transition,
@@ -92,6 +92,16 @@ export async function changeProjectStatus({
       });
     }
 
+    // A maintainer who came through an invitation: keep the invitation's progress in step.
+    const invitationStep = to === "SUBMITTED" ? "SUBMITTED" : to === "APPROVED" ? "APPROVED" : null;
+    if (invitationStep) {
+      const owner = await tx.project.findUniqueOrThrow({ where: { id: projectId }, select: { ownerId: true } });
+      await tx.maintainerInvitation.updateMany({
+        where: { userId: owner.ownerId, status: { in: ["REGISTERED", "SUBMITTED"] } },
+        data: { status: invitationStep, projectId },
+      });
+    }
+
     await tx.projectReview.create({
       data: {
         projectId,
@@ -111,11 +121,16 @@ export async function changeProjectStatus({
         owner: { select: { id: true, email: true, name: true } },
       },
     });
-    return queueEmail(tx, {
+    return queueEmail(tx, STATUS_TEMPLATE[to], {
       toEmail: project.owner.email,
       toUserId: project.owner.id,
-      category: "project-status",
-      ...statusEmail({ ...project, status: to, reason }),
+      vars: {
+        firstName: firstNameOf(project.owner.name),
+        projectName: project.name,
+        manageUrl: `${siteUrl()}/projects/${project.slug}/manage`,
+        reason,
+        installUrl: githubAppInstallUrl(),
+      },
     });
   });
 
@@ -150,72 +165,17 @@ export const githubAppInstallUrl = () => {
     : null;
 };
 
-function statusEmail({
-  name,
-  slug,
-  owner,
-  status,
-  reason,
-}: {
-  name: string;
-  slug: string;
-  owner: { name: string };
-  status: ProjectStatus;
-  reason: string | null;
-}) {
-  const manage = `${siteUrl()}/projects/${slug}/manage`;
-  const install = githubAppInstallUrl();
-  const firstName = owner.name.split(" ")[0] || "there";
+/** The email template for each status a project can move to (see packages/email). */
+const STATUS_TEMPLATE: Record<ProjectStatus, string> = {
+  DRAFT: "project.draft",
+  SUBMITTED: "project.submitted",
+  UNDER_REVIEW: "project.under_review",
+  CHANGES_REQUESTED: "project.changes_requested",
+  APPROVED: "project.approved",
+  REJECTED: "project.rejected",
+};
 
-  const copy: Record<ProjectStatus, { subject: string; lines: string[] }> = {
-    DRAFT: { subject: `${name} is back to draft`, lines: [] },
-    SUBMITTED: {
-      subject: `We received ${name}`,
-      lines: [
-        `Thanks for submitting ${name} to Mergio. The team will review it and email you when its status changes.`,
-      ],
-    },
-    UNDER_REVIEW: {
-      subject: `${name} is under review`,
-      lines: [`The Mergio team has started reviewing ${name}.`],
-    },
-    CHANGES_REQUESTED: {
-      subject: `Changes requested for ${name}`,
-      lines: [
-        `The Mergio team reviewed ${name} and asked for a few changes before it can be approved.`,
-        "Update your application and resubmit it when it is ready.",
-      ],
-    },
-    APPROVED: {
-      subject: `${name} is approved for Mergio`,
-      lines: [
-        `Good news: ${name} is approved and now listed on Mergio.`,
-        install
-          ? `Next, install the Mergio GitHub App on your repos so contributions are tracked: ${install}`
-          : "Next, you'll be asked to install the Mergio GitHub App on your repos so contributions are tracked. We'll email you when it is ready.",
-      ],
-    },
-    REJECTED: {
-      subject: `Update on ${name}`,
-      lines: [
-        `Thank you for applying with ${name}. The Mergio team could not approve it for this season.`,
-      ],
-    },
-  };
-
-  const { subject, lines } = copy[status];
-  return composeEmail({
-    subject,
-    firstName,
-    lines,
-    reasonLabel: status === "APPROVED" ? "A note from the team" : "Reason",
-    reason,
-    statusLabel: statusInfo[status].label,
-    manage,
-  });
-}
-
-/** Tells the project admin whether a repo they added after approval was accepted. */
+/** The template and variables telling the project admin whether a repo they added was accepted. */
 export function repoDecisionEmail({
   project,
   repo,
@@ -227,69 +187,14 @@ export function repoDecisionEmail({
   accept: boolean;
   reason: string | null;
 }) {
-  return composeEmail({
-    subject: accept
-      ? `${repo} is now part of ${project.name}`
-      : `${repo} was not added to ${project.name}`,
-    firstName: project.owner.name.split(" ")[0] || "there",
-    lines: accept
-      ? [
-          `The Mergio team accepted ${repo} for ${project.name}.`,
-          "Contributions to it count once the Mergio GitHub App is installed on it.",
-        ]
-      : [`The Mergio team could not add ${repo} to ${project.name}.`],
-    reasonLabel: "Reason",
-    reason,
-    statusLabel: null,
-    manage: `${siteUrl()}/projects/${project.slug}/manage`,
-  });
-}
-
-/** The plain-text and HTML versions of one email, in the same simple layout. */
-function composeEmail({
-  subject,
-  firstName,
-  lines,
-  reasonLabel,
-  reason,
-  statusLabel,
-  manage,
-}: {
-  subject: string;
-  firstName: string;
-  lines: string[];
-  reasonLabel: string;
-  reason: string | null;
-  statusLabel: string | null;
-  manage: string;
-}) {
-  const text = [
-    `Hi ${firstName},`,
-    "",
-    ...lines.flatMap((line) => [line, ""]),
-    ...(reason ? [`${reasonLabel}:`, reason, ""] : []),
-    ...(statusLabel ? [`Status: ${statusLabel}`] : []),
-    `Manage your project: ${manage}`,
-    "",
-    "The Mergio team",
-  ].join("\n");
-
-  const paragraph = (value: string) =>
-    `<p style="margin:0 0 14px">${escapeHtml(value).replace(/https?:\/\/\S+/g, (url) => `<a href="${url}">${url}</a>`)}</p>`;
-  const html = [
-    `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.6;color:#0e1726;max-width:560px">`,
-    paragraph(`Hi ${firstName},`),
-    ...lines.map(paragraph),
-    reason
-      ? `<p style="margin:0 0 6px;font-weight:600">${escapeHtml(reasonLabel)}</p><blockquote style="margin:0 0 14px;padding:10px 14px;border-left:3px solid #8ccbff;background:#f4f8fc;white-space:pre-line">${escapeHtml(reason)}</blockquote>`
-      : "",
-    statusLabel
-      ? `<p style="margin:0 0 14px">Status: <b>${escapeHtml(statusLabel)}</b></p>`
-      : "",
-    `<p style="margin:0 0 20px"><a href="${manage}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#0e1726;color:#fff;text-decoration:none;font-weight:600">Manage your project</a></p>`,
-    `<p style="margin:0;color:#5d6a7c">The Mergio team</p>`,
-    `</div>`,
-  ].join("");
-
-  return { subject, text, html };
+  return {
+    key: accept ? "project.repo_accepted" : "project.repo_rejected",
+    vars: {
+      firstName: firstNameOf(project.owner.name),
+      projectName: project.name,
+      repo,
+      reason,
+      manageUrl: `${siteUrl()}/projects/${project.slug}/manage`,
+    },
+  };
 }
