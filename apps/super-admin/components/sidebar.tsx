@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import logo from "@/assets/logo.png";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
@@ -12,7 +14,6 @@ import {
   Download,
   ScrollText,
   ChevronRight,
-  Sparkles,
   Mail,
   Trophy,
   LogOut,
@@ -108,16 +109,8 @@ export function Sidebar({
         style={{ borderColor: "var(--border)" }}
       >
         <Link href="/" className="flex items-center gap-2.5">
-          <div
-            className="flex h-8 w-8 items-center justify-center rounded-lg shadow-sm"
-            style={{
-              background: "var(--ice-soft)",
-              border: "1px solid rgba(140, 203, 255, 0.3)",
-              color: "var(--ice)",
-            }}
-          >
-            <Sparkles className="h-4 w-4" />
-          </div>
+          {/* Mergio's mascot logo, imported so it ships inside the standalone build. */}
+          <Image src={logo} alt="" width={28} height={33} className="drop-shadow" loading="eager" />
           <div>
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-bold tracking-tight" style={{ color: "var(--text)" }}>

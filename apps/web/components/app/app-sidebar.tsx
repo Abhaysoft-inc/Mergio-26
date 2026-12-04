@@ -7,6 +7,7 @@ import { signOutAction } from "@/app/(auth)/actions";
 import { Icon, type IconName } from "@/components/landing/icon";
 import { ThemeToggle } from "@/components/landing/theme-toggle";
 import type { AppNavData } from "@/lib/app-nav";
+import { BrandLogo } from "@/components/site/brand-logo";
 
 /** `match`: extra paths that count as this item (a project's two pages); `status`: a project's status dot. */
 type Item = {
@@ -120,9 +121,7 @@ export function AppSidebar({ nav }: { nav: AppNavData }) {
     <aside className="app-side" data-open={open || undefined}>
       <div className="app-side-top">
         <Link className="brand" href="/" aria-label="Mergio home">
-          <span className="brand-mark">
-            <Icon name="flake" size={14} />
-          </span>
+          <BrandLogo height={32} eager />
           Mergio
         </Link>
         {nav.seasonName && (
