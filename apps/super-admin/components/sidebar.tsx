@@ -17,6 +17,7 @@ import {
   Mail,
   Trophy,
   LogOut,
+  BadgeCheck,
 } from "lucide-react";
 import { signOutAction } from "@/app/auth-actions";
 import { ThemeToggle } from "./theme-toggle";
@@ -60,6 +61,11 @@ const NAV_ITEMS = [
     label: "Emails",
     href: "/emails",
     icon: Mail,
+  },
+  {
+    label: "Organizing Team",
+    href: "/team",
+    icon: BadgeCheck,
   },
   {
     label: "Webhook Health",
