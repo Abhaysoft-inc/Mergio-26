@@ -1,4 +1,4 @@
-import { accountLink, heroHighlights, links, registrationsOpen, type Viewer } from "@/lib/content";
+import { accountLink, heroHighlights, links, registrationsAreOpen, type Viewer } from "@/lib/content";
 import { DayClouds } from "./art/day-clouds";
 import { HeroTrees } from "./art/hero-trees";
 import { Horizon } from "./art/horizon";
@@ -16,13 +16,14 @@ const comingSoon = {
   side: "left",
   trigger: "load",
   title: ["Coming", "soon"],
-  sub: "Registrations open soon",
+  sub: "Registrations open Dec 12",
   foot: "Winter edition",
-  label: "Mergio, winter edition: coming soon. Registrations open soon.",
+  label: "Mergio, winter edition: coming soon. Registrations open on 12 December.",
 } as const satisfies Omit<React.ComponentProps<typeof IdBadge>, "layout" | "art">;
 
 export function Hero({ viewer }: { viewer: Viewer }) {
   const account = accountLink(viewer);
+  const registrationsOpen = registrationsAreOpen();
   return (
     <section className="hero">
       <div className="aurora" aria-hidden="true" />
@@ -41,7 +42,7 @@ export function Hero({ viewer }: { viewer: Viewer }) {
         {!registrationsOpen && <IdBadge layout="inline" art={<CoderArt uid="inline" />} {...comingSoon} />}
         <span className={`pill${registrationsOpen ? "" : " pill-has-badge"}`}>
           <b>Winter edition</b>
-          {registrationsOpen ? "Registrations are open" : "Registrations opening soon"}
+          {registrationsOpen ? "Registrations are open" : "Registrations open Dec 12"}
         </span>
         <GdgLogo className="presents-logo" />
         <p className="presents">presents</p>

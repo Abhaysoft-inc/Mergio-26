@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { timeline } from "@/lib/content";
+import { stageState, timeline } from "@/lib/content";
 import { Icon } from "./icon";
 import { SectionHead } from "./section-head";
 import { CalendarArt } from "./art/badge-art";
@@ -21,12 +21,12 @@ function SnowCap() {
 
 // A frozen trail of six stages: hexagonal ice-crystal nodes joined by a trail (aurora-lit where
 // done, flowing dashes from the current stage to the next), each above a snow-capped card.
-// Stages before the `active` one render as done. Cards cascade in when the list is revealed.
-// Dates: each card has a date pill showing `when` from content.ts, or "Date TBA" until it is set.
-// The "Dates to be announced soon" badge under the heading hides once every stage has a date.
+// Each stage's state (done, active, upcoming) follows its dates in content.ts, so the trail moves
+// on by itself. Cards cascade in when the list is revealed. Each card shows its `when` date.
 export function Timeline() {
-  const current = timeline.findIndex((stage) => stage.active);
-  const allDated = timeline.every((stage) => stage.when);
+  const now = new Date();
+  const states = timeline.map((stage) => stageState(stage, now));
+  const firstActive = states.indexOf("active");
 
   return (
     <section className="section" id="timeline">
@@ -49,25 +49,17 @@ export function Timeline() {
         >
           Six stages, one winter.
         </SectionHead>
-        {!allDated && (
-          <p className="tl-tba reveal">
-            <span className="tl-tba-dot" aria-hidden="true" />
-            <Icon name="calendar" size={14} />
-            Dates to be announced soon
-          </p>
-        )}
         <ol
           className="tl reveal"
           style={{ "--n": timeline.length } as CSSProperties}
         >
           {timeline.map((stage, i) => {
-            const state =
-              i === current ? "active" : i < current ? "done" : "upcoming";
+            const state = states[i];
             return (
               <li
                 key={stage.title}
                 className={`tl-step ${state}`}
-                aria-current={state === "active" ? "step" : undefined}
+                aria-current={i === firstActive ? "step" : undefined}
                 style={{ "--i": i } as CSSProperties}
               >
                 <span className="tl-node" aria-hidden="true">
@@ -85,9 +77,9 @@ export function Timeline() {
                   </span>
                   <h3>{stage.title}</h3>
                   <p>{stage.body}</p>
-                  <span className={`tl-date${stage.when ? " set" : ""}`}>
+                  <span className="tl-date set">
                     <Icon name="calendar" size={12} />
-                    {stage.when ?? "Date TBA"}
+                    {stage.when}
                   </span>
                   {state === "active" && <span className="tl-now">Now</span>}
                 </div>
