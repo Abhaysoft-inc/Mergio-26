@@ -80,6 +80,8 @@ model User {
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   projectFollows          ProjectFollow[]
+  teamCodesCreated        TeamCode[]               @relation("TeamCodeCreator")
+  teamMember              TeamMember?
 }
 
 model Session {
@@ -1225,4 +1227,44 @@ model WebhookInstallation {
   updatedAt     DateTime @updatedAt
 
   deliveries WebhookDelivery[]
+}
+
+// Organizing team: codes organizers hand out (console → Team) so the people helping run Mergio can
+// claim an Organizing Team ID card on mergio.in/team/join. The card at /team/{login} is their proof.
+model TeamCode {
+  id          String    @id @default(cuid())
+  /// What people type, e.g. "MRG-7KQ4-X9PD". Stored upper-case.
+  code        String    @unique
+  /// Shown on the card, e.g. "Tech Lead" or "Volunteer".
+  title       String
+  /// Optional sub-team, e.g. "Design" or "Outreach".
+  team        String?
+  maxUses     Int       @default(1)
+  uses        Int       @default(0)
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  createdBy User?        @relation("TeamCodeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  members   TeamMember[]
+
+  @@index([createdAt])
+}
+
+/// One per person. Claiming another code updates their title and team.
+model TeamMember {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  codeId    String?
+  title     String
+  team      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code TeamCode? @relation(fields: [codeId], references: [id], onDelete: SetNull)
+
+  @@index([codeId])
+  @@index([createdAt])
 }

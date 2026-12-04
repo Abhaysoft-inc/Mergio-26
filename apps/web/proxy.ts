@@ -13,6 +13,7 @@ const PROTECTED = [
   /^\/projects\/new$/,
   /^\/projects\/[^/]+\/manage$/,
   /^\/admin(\/|$)/,
+  /^\/team\/join$/,
 ];
 
 const AUTH_COOKIE = /^(__Secure-)?better-auth\./;
