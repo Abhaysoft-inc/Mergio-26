@@ -7,7 +7,7 @@ import {
 } from "@/lib/content";
 import { Crystal } from "./art/crystal";
 import { SnowLedge } from "./art/snow-ledge";
-import { Icon } from "./icon";
+import { BrandLogo } from "@/components/site/brand-logo";
 
 // A frosted card with snow and icicles on top, sitting right under the final pine forest like
 // snowy ground, and a large faint wordmark as the sign-off.
@@ -22,9 +22,7 @@ export function SiteFooter({ viewer }: { viewer: Viewer }) {
           <div className="foot-top">
             <div className="foot-brand">
               <a className="brand" href="#top" aria-label="Mergio, back to top">
-                <span className="brand-mark">
-                  <Icon name="flake" size={14} />
-                </span>
+                <BrandLogo height={40} />
                 Mergio
               </a>
               <p>

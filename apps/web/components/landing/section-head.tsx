@@ -12,8 +12,8 @@ export function Eyebrow({
 }) {
   return (
     <span className="eyebrow eyebrow-pill">
-      <span className="eyebrow-icon">
-        <Icon name={icon} size={14} />
+      <span className={`eyebrow-icon${icon === "flake" ? " is-logo" : ""}`}>
+        <Icon name={icon} size={icon === "flake" ? 20 : 14} />
       </span>
       {children}
     </span>

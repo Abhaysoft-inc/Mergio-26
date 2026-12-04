@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { Icon } from "./icon";
+import { BrandLogo } from "@/components/site/brand-logo";
 
 /**
  * A lanyard ID badge hanging into the page. The hero's one swings in from the top left when the
@@ -252,9 +252,7 @@ export function IdBadge({
                     <div className="badge-art">{art}</div>
                     <div className="badge-text">
                       <div className="badge-brand">
-                        <span className="badge-brand-mark">
-                          <Icon name="flake" size={10} />
-                        </span>
+                        <BrandLogo height={18} className="badge-brand-logo" />
                         mergio
                       </div>
                       <p className="badge-title">{title.join(" ")}</p>
@@ -264,9 +262,7 @@ export function IdBadge({
                 ) : (
                   <>
                     <div className="badge-brand" aria-hidden="true">
-                      <span className="badge-brand-mark">
-                        <Icon name="flake" size={12} />
-                      </span>
+                      <BrandLogo height={22} className="badge-brand-logo" />
                       mergio
                     </div>
                     <div className="badge-art" aria-hidden="true">

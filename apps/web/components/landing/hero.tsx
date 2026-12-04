@@ -5,6 +5,7 @@ import { Horizon } from "./art/horizon";
 import { Moon } from "./art/moon";
 import { Stars } from "./art/stars";
 import { WinterScene } from "./art/winter-scene";
+import { WordmarkBeanie } from "./art/wordmark-beanie";
 import { CoderArt } from "./art/badge-art";
 import { IdBadge } from "./id-badge";
 import { Icon } from "./icon";
@@ -44,7 +45,16 @@ export function Hero({ viewer }: { viewer: Viewer }) {
         </span>
         <GdgLogo className="presents-logo" />
         <p className="presents">presents</p>
-        <h1 className="wordmark">Mergio</h1>
+        <h1 className="wordmark">
+          <span className="sr-only">Mergio</span>
+          <span className="wordmark-word" aria-hidden="true">
+            Mergi
+            {/* The "o": a ring like the other letters, with the mascot's face (from the logo) inside. */}
+            <span className="wordmark-o">
+              <WordmarkBeanie />
+            </span>
+          </span>
+        </h1>
         <p className="tagline">
           Contribute to open source <span>this winter.</span>
         </p>

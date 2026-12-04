@@ -21,7 +21,7 @@ export function HowItWorks() {
       <div className="wrap">
         <SectionHead
           eyebrow="How it works"
-          icon="pr"
+          icon="flake"
           title="Four steps from sign-up to"
           accent="leaderboard."
           center
