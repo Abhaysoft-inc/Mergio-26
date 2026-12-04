@@ -41,11 +41,15 @@ DB_HOSTNAME=db.mergio.in
 # (docker inspect <npm container> shows the volume). cert-sync.sh takes db.mergio.in's from here.
 LETSENCRYPT_DIR=
 
-# Backups to Cloudflare R2 (backup.sh). Leave R2_BUCKET empty to keep backups only on this server.
+# Off-site backups (backup.sh): BACKUP_TARGET=b2 (Backblaze B2) or r2 (Cloudflare R2).
+# Empty = backups stay on this server only.
+BACKUP_TARGET=
+BACKUP_BUCKET=
+# b2: the application key's keyID and applicationKey. r2: access key ID and secret access key.
+BACKUP_KEY_ID=
+BACKUP_KEY_SECRET=
+# r2 only: the Cloudflare account ID.
 R2_ACCOUNT_ID=
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET=
 # Optional: encrypt backups before upload (file with a long passphrase; keep a copy elsewhere!).
 BACKUP_PASSPHRASE_FILE=
 # Optional: healthchecks.io ping URL, so you hear about backups that stop running.
