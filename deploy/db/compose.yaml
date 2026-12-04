@@ -74,7 +74,9 @@ services:
     oom_score_adj: -500
     stop_grace_period: 60s
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d mergio"]
+      # As the postgres OS user: local connections use peer authentication, and as root every
+      # check logged "Peer authentication failed" (every 10 s).
+      test: ["CMD", "gosu", "postgres", "pg_isready", "-q", "-d", "mergio"]
       interval: 10s
       timeout: 5s
       retries: 6
