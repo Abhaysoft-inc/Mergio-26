@@ -15,7 +15,9 @@ import {
   Sparkles,
   Mail,
   Trophy,
+  LogOut,
 } from "lucide-react";
+import { signOutAction } from "@/app/auth-actions";
 import { ThemeToggle } from "./theme-toggle";
 
 const NAV_ITEMS = [
@@ -247,6 +249,17 @@ export function Sidebar({
               {user.githubLogin ? `@${user.githubLogin}` : user.email}
             </p>
           </div>
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              title="Sign out"
+              aria-label="Sign out"
+              className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-3)]"
+              style={{ color: "var(--muted)" }}
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </form>
         </div>
       </div>
     </aside>
