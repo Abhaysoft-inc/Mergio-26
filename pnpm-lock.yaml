@@ -258,6 +258,12 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@repo/email':
+        specifier: workspace:*
+        version: link:../../packages/email
+      '@repo/scoring':
+        specifier: workspace:*
+        version: link:../../packages/scoring
       '@repo/ui':
         specifier: workspace:*
         version: link:../../packages/ui

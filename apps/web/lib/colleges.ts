@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma, Prisma } from "@repo/db";
-import { collegeSlug, normaliseCollegeName } from "@repo/scoring";
+import { normaliseCollegeName } from "@repo/scoring";
 import { enqueueJobs } from "@repo/scoring/server";
 import { unstable_cache } from "next/cache";
 import { activeSeason } from "./projects-server";
@@ -101,96 +101,6 @@ export async function refreshLeaderboardUsers(userIds: string[], previousCollege
       payload: { seasonId: season.id, kind: "college" as const, id },
     })),
   ]);
-}
-
-/** What people typed that matches no college yet, most common first. */
-export async function unmatchedColleges(limit = 50) {
-  const profiles = await prisma.profile.findMany({
-    where: { collegeId: null },
-    select: { college: true },
-  });
-  const groups = new Map<string, { normalized: string; label: string; count: number }>();
-  for (const { college } of profiles) {
-    const normalized = normaliseCollegeName(college);
-    if (!normalized) continue;
-    const group = groups.get(normalized) ?? { normalized, label: college.trim(), count: 0 };
-    group.count++;
-    groups.set(normalized, group);
-  }
-  const list = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-  return { total: list.length, groups: list.slice(0, limit) };
-}
-
-/**
- * Maps a spelling to a college for everyone who typed it (and anyone who types it later). Profiles
- * that already point at a college keep it.
- */
-export async function mapCollegeAlias(label: string, collegeId: string, actorId: string) {
-  const normalized = normaliseCollegeName(label);
-  if (!normalized) return { ok: false as const, message: "That name is empty." };
-  const college = await prisma.college.findUnique({ where: { id: collegeId }, select: { id: true } });
-  if (!college) return { ok: false as const, message: "Pick a college from the list." };
-  await prisma.collegeAlias.upsert({
-    where: { normalized },
-    create: { normalized, label: label.trim(), collegeId, createdById: actorId },
-    update: { collegeId, label: label.trim(), createdById: actorId },
-  });
-  const candidates = await prisma.profile.findMany({
-    where: { collegeId: null },
-    select: { id: true, userId: true, college: true },
-  });
-  const matched = candidates.filter((profile) => normaliseCollegeName(profile.college) === normalized);
-  if (matched.length > 0) {
-    await prisma.profile.updateMany({
-      where: { id: { in: matched.map((profile) => profile.id) } },
-      data: { collegeId, collegeMatch: "ALIAS" },
-    });
-    await refreshLeaderboardUsers(matched.map((profile) => profile.userId));
-  }
-  return { ok: true as const, mapped: matched.length };
-}
-
-/** An organizer adds a college the datasets don't have. */
-export async function addCollege(input: { name: string; state: string; city?: string }) {
-  const name = input.name.trim();
-  const state = input.state.trim();
-  const city = input.city?.trim() || null;
-  if (name.length < 3 || state.length < 2) return { ok: false as const, message: "Give the name and the state." };
-  const base = collegeSlug(name, city);
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const slug = attempt === 0 ? base : `${base}-${attempt + 1}`;
-    try {
-      const college = await prisma.college.create({
-        data: { name, state, city, slug, source: "ADMIN" },
-        select: optionSelect,
-      });
-      await prisma.collegeAlias.upsert({
-        where: { normalized: normaliseCollegeName(name) },
-        create: { normalized: normaliseCollegeName(name), label: name, collegeId: college.id },
-        update: {},
-      });
-      return { ok: true as const, college };
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") continue;
-      throw error;
-    }
-  }
-  return { ok: false as const, message: "Couldn't find a free slug for that name." };
-}
-
-/** Corrects a college's details (organizers). The slug stays, so links keep working. */
-export async function updateCollege(id: string, input: { name: string; state: string; city?: string }) {
-  const name = input.name.trim();
-  const state = input.state.trim();
-  if (name.length < 3 || state.length < 2) return { ok: false as const, message: "Give the name and the state." };
-  const college = await prisma.college.update({
-    where: { id },
-    data: { name, state, city: input.city?.trim() || null },
-    select: { id: true, profiles: { select: { userId: true } } },
-  });
-  // Its own entry on the colleges board shows the name and state too.
-  await refreshLeaderboardUsers(college.profiles.map((profile) => profile.userId), [college.id]);
-  return { ok: true as const };
 }
 
 /** States that have at least one college, for the leaderboard filter (cached 1h). */

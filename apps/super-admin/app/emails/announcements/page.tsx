@@ -1,13 +1,13 @@
 import { prisma } from "@repo/db";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AUDIENCES } from "@/lib/announcements";
+import { AUDIENCES } from "@/lib/emails/announcements";
 import { requireAdmin } from "@/lib/dal";
 import { formatDateTime } from "@/lib/format";
 import { createAnnouncementAction } from "../actions";
 import { EmailTabs, StatusBadge } from "../tabs";
 
-export const metadata: Metadata = { title: "Announcements — Mergio" };
+export const metadata: Metadata = { title: "Announcements" };
 
 export default async function AnnouncementsPage() {
   await requireAdmin();
@@ -18,7 +18,7 @@ export default async function AnnouncementsPage() {
   });
 
   return (
-    <div className="w-full">
+    <div className="p-8">
       <EmailTabs
         current="Announcements"
         intro="Email everyone, or only contributors, maintainers or mentors. By default only people who agreed to updates at registration get it; everyone can unsubscribe."
@@ -33,7 +33,7 @@ export default async function AnnouncementsPage() {
           <ul className="m-0 list-none p-0">
             {announcements.map((a) => (
               <li key={a.id} className="border-b border-(color:--border) py-3 first:pt-0 last:border-b-0 last:pb-0">
-                <Link href={`/admin/emails/announcements/${a.id}`} className="group block">
+                <Link href={`/emails/announcements/${a.id}`} className="group block">
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={a.status} />
                     <span className="font-medium group-hover:text-(color:--ice)">{a.subject || "(no subject yet)"}</span>

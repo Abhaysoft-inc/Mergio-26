@@ -4,9 +4,10 @@ import { prisma, type AnnouncementAudience } from "@repo/db";
 import { renderTemplate } from "@repo/email";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { announcementSchema, countRecipients, sendAnnouncement, sendAnnouncementTest } from "@/lib/announcements";
+import { announcementSchema, countRecipients, sendAnnouncement, sendAnnouncementTest } from "@/lib/emails/announcements";
+import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/dal";
-import { siteUrl } from "@/lib/email";
+import { siteUrl } from "@/lib/emails/send";
 import {
   cancelEmail,
   previewTemplate,
@@ -16,26 +17,32 @@ import {
   sendTemplateTest,
   templateSchema,
   unknownVariables,
-} from "@/lib/email-admin";
-import { inviteMaintainers, parseInviteLines, remindInvitation, revokeInvitation } from "@/lib/invitations";
+} from "@/lib/emails/admin";
+import { inviteMaintainers, parseInviteLines, remindInvitation, revokeInvitation } from "@/lib/emails/invitations";
 
 export type FormState = { error?: string; done?: string };
+
+/** Every organizer write here leaves a row in the audit trail, like the rest of the console. */
+const audit = (actorId: string, action: string, entity: string, entityId: string, after?: unknown) =>
+  writeAuditLog({ actorId, action, entity, entityId, after });
 
 const firstIssue = (error: { issues: { message: string }[] }) => error.issues[0]?.message ?? "Check the form.";
 
 // ------------------------------------------------------------------- outbox
 
 export async function retryEmailAction(id: string): Promise<FormState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const error = await retryEmail(id);
-  revalidatePath("/admin/emails", "layout");
+  if (!error) await audit(admin.id, "RETRY_EMAIL", "EmailOutbox", id);
+  revalidatePath("/emails", "layout");
   return error ? { error } : { done: "Queued again." };
 }
 
 export async function cancelEmailAction(id: string): Promise<FormState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const error = await cancelEmail(id);
-  revalidatePath("/admin/emails", "layout");
+  if (!error) await audit(admin.id, "CANCEL_EMAIL", "EmailOutbox", id);
+  revalidatePath("/emails", "layout");
   return error ? { error } : { done: "Cancelled." };
 }
 
@@ -59,14 +66,16 @@ export async function saveTemplateAction(key: string, _prev: FormState, formData
   if (!parsed.success) return { error: firstIssue(parsed.error) };
   const error = await saveTemplate(admin, key, parsed.data);
   if (error) return { error };
-  revalidatePath("/admin/emails/templates", "layout");
+  await audit(admin.id, "UPDATE_EMAIL_TEMPLATE", "EmailTemplate", key, parsed.data);
+  revalidatePath("/emails/templates", "layout");
   return { done: "Saved. New emails use this version." };
 }
 
 export async function resetTemplateAction(key: string): Promise<FormState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   await resetTemplate(key);
-  revalidatePath("/admin/emails/templates", "layout");
+  await audit(admin.id, "RESET_EMAIL_TEMPLATE", "EmailTemplate", key);
+  revalidatePath("/emails/templates", "layout");
   return { done: "Back to the default text." };
 }
 
@@ -88,7 +97,7 @@ export async function createAnnouncementAction() {
       createdById: admin.id,
     },
   });
-  redirect(`/admin/emails/announcements/${announcement.id}`);
+  redirect(`/emails/announcements/${announcement.id}`);
 }
 
 function readAnnouncement(formData: FormData) {
@@ -106,7 +115,7 @@ export async function saveAnnouncementAction(id: string, _prev: FormState, formD
   if (!parsed.success) return { error: firstIssue(parsed.error) };
   const { count } = await prisma.announcement.updateMany({ where: { id, status: "DRAFT" }, data: parsed.data });
   if (count === 0) return { error: "Only drafts can be edited." };
-  revalidatePath("/admin/emails/announcements", "layout");
+  revalidatePath("/emails/announcements", "layout");
   return { done: "Draft saved." };
 }
 
@@ -139,15 +148,16 @@ export async function sendAnnouncementAction(id: string, _prev: FormState, formD
   const { count } = await prisma.announcement.updateMany({ where: { id, status: "DRAFT" }, data: parsed.data });
   if (count === 0) return { error: "This announcement was already sent." };
   const result = await sendAnnouncement(admin, id);
-  revalidatePath("/admin/emails", "layout");
+  revalidatePath("/emails", "layout");
   if ("error" in result) return { error: result.error };
+  await audit(admin.id, "SEND_ANNOUNCEMENT", "Announcement", id, { ...parsed.data, queued: result.queued });
   return { done: `Queued for ${result.queued} ${result.queued === 1 ? "person" : "people"}. They go out in batches.` };
 }
 
 export async function deleteAnnouncementAction(id: string) {
   await requireAdmin();
   await prisma.announcement.deleteMany({ where: { id, status: "DRAFT" } });
-  redirect("/admin/emails/announcements");
+  redirect("/emails/announcements");
 }
 
 // -------------------------------------------------------------- invitations
@@ -164,7 +174,12 @@ export async function inviteAction(_prev: InviteState, formData: FormData): Prom
     lines,
     note: formData.get("note")?.toString() ?? null,
   });
-  revalidatePath("/admin/emails", "layout");
+  if (summary.invited.length) {
+    await audit(admin.id, "INVITE_MAINTAINERS", "MaintainerInvitation", summary.invited.join(",").slice(0, 190), {
+      invited: summary.invited,
+    });
+  }
+  revalidatePath("/emails", "layout");
   return {
     done: summary.invited.length
       ? `Invited ${summary.invited.length} ${summary.invited.length === 1 ? "person" : "people"}.`
@@ -176,13 +191,14 @@ export async function inviteAction(_prev: InviteState, formData: FormData): Prom
 export async function remindInvitationAction(id: string): Promise<FormState> {
   await requireAdmin();
   const error = await remindInvitation(id);
-  revalidatePath("/admin/emails/invitations");
+  revalidatePath("/emails/invitations");
   return error ? { error } : { done: "Reminder sent with a new link." };
 }
 
 export async function revokeInvitationAction(id: string): Promise<FormState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const error = await revokeInvitation(id);
-  revalidatePath("/admin/emails/invitations");
+  if (!error) await audit(admin.id, "REVOKE_INVITATION", "MaintainerInvitation", id);
+  revalidatePath("/emails/invitations");
   return error ? { error } : { done: "Revoked: the link no longer works." };
 }

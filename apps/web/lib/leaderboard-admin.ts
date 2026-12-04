@@ -10,7 +10,7 @@ import {
 } from "@repo/scoring/server";
 import { activeSeason } from "./projects-server";
 
-// Organizer actions on the leaderboard (PRD §4.8), shared by /admin/leaderboard and the API.
+// Organizer actions on the leaderboard (PRD §4.8), for the API. The admin panel (apps/super-admin/lib/leaderboard.ts) has its own copy.
 
 export const LEADERBOARD_ACTIONS = ["freeze", "unfreeze", "finalize", "unfinalize", "rebuild"] as const;
 export type LeaderboardAction = (typeof LEADERBOARD_ACTIONS)[number];

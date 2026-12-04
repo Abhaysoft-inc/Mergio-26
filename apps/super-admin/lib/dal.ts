@@ -76,3 +76,10 @@ export async function requireAdmin() {
 
   redirect("/unauthorized");
 }
+
+/** requireAdmin(), plus whether they are a Super Admin (only they may unfinalize the leaderboard). */
+export async function requireAdminWithRole() {
+  const user = await requireAdmin();
+  const row = await prisma.user.findUnique({ where: { id: user.id }, select: { isSuperAdmin: true } });
+  return { ...user, isAdmin: true as const, isSuperAdmin: row?.isSuperAdmin === true };
+}

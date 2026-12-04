@@ -13,6 +13,8 @@ import {
   ScrollText,
   ChevronRight,
   Sparkles,
+  Mail,
+  Trophy,
 } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -45,6 +47,16 @@ const NAV_ITEMS = [
     label: "Score Management",
     href: "/scores",
     icon: Star,
+  },
+  {
+    label: "Leaderboard",
+    href: "/leaderboard",
+    icon: Trophy,
+  },
+  {
+    label: "Emails",
+    href: "/emails",
+    icon: Mail,
   },
   {
     label: "Webhook Health",

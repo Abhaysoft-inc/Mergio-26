@@ -99,23 +99,25 @@ export function MapCollegeForm({
 export function AddCollegeForm({ action }: { action: (state: AdminState, formData: FormData) => Promise<AdminState> }) {
   const [state, formAction, pending] = useActionState(action, {});
   return (
-    <form action={formAction} className="flex flex-wrap items-end gap-3">
-      <label className="field mb-0 min-w-64 flex-1">
+    <form action={formAction} className="grid grid-cols-2 gap-3">
+      <label className="field col-span-2">
         <span className="mb-1.5 text-sm text-(color:--muted)">Name</span>
         <input name="name" required minLength={3} />
       </label>
-      <label className="field mb-0 max-w-48">
+      <label className="field">
         <span className="mb-1.5 text-sm text-(color:--muted)">City</span>
         <input name="city" />
       </label>
-      <label className="field mb-0 max-w-48">
+      <label className="field">
         <span className="mb-1.5 text-sm text-(color:--muted)">State</span>
         <input name="state" required minLength={2} />
       </label>
-      <button className="btn btn-ghost btn-sm mb-0.5" type="submit" disabled={pending}>
-        Add college
-      </button>
-      <Message state={state} />
+      <div className="col-span-2 flex flex-wrap items-center gap-3">
+        <button className="btn btn-ghost btn-sm" type="submit" disabled={pending}>
+          Add college
+        </button>
+        <Message state={state} />
+      </div>
     </form>
   );
 }

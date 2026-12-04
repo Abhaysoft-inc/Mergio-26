@@ -59,7 +59,7 @@ Set it up in this order (`deploy.sh` refuses to run without the settings file):
    ```sh
    cp /opt/mergio/src/deploy/super-admin.env.example /opt/mergio/super-admin.env
    chmod 600 /opt/mergio/super-admin.env
-   nano /opt/mergio/super-admin.env   # DATABASE_URL, BETTER_AUTH_SECRET, ADMIN_GITHUB_LOGINS
+   nano /opt/mergio/super-admin.env   # DATABASE_URL, BETTER_AUTH_SECRET, ADMIN_GITHUB_LOGINS, email + Redis
    ```
 2. **Web app (Vercel)**: set `AUTH_COOKIE_DOMAIN=.mergio.in` for Production and redeploy.
    Everyone signs in once more afterwards (old cookies only cover mergio.in itself).
@@ -141,3 +141,7 @@ jobs wait in the queue until they are set.
 Email: set `RESEND_API_KEY`, `EMAIL_FROM` and `EMAIL_DAILY_LIMIT` here too (same key and sender
 as the web app on Vercel). The worker then retries failed emails and sends announcements and
 invitations in batches; without a key they stay queued. See `docs/api/email.md`.
+
+The admin panel (`/opt/mergio/super-admin.env`) runs the Emails and Leaderboard pages, so it
+needs the same email settings and the same Redis (`UPSTASH_REDIS_REST_URL` and
+`UPSTASH_REDIS_REST_TOKEN`, or `REDIS_URL`) as the web app.

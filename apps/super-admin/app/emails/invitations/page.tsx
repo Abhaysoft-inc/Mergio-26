@@ -8,7 +8,7 @@ import { remindInvitationAction, revokeInvitationAction } from "../actions";
 import { EmailTabs, StatusBadge } from "../tabs";
 import { InviteForm } from "./invite-form";
 
-export const metadata: Metadata = { title: "Maintainer invitations — Mergio" };
+export const metadata: Metadata = { title: "Maintainer invitations" };
 
 const STATUSES: { value: InvitationStatus; label: string }[] = [
   { value: "INVITED", label: "Invited" },
@@ -40,7 +40,7 @@ export default async function InvitationsPage({ searchParams }: { searchParams: 
   const total = counts.reduce((sum, row) => sum + row._count._all, 0);
 
   return (
-    <div className="w-full">
+    <div className="p-8">
       <EmailTabs
         current="Invitations"
         intro="Invite open-source maintainers to bring their projects. Each person gets a personal link to register as a maintainer; you can follow them here until their project is approved."
@@ -55,7 +55,7 @@ export default async function InvitationsPage({ searchParams }: { searchParams: 
         {[{ value: undefined, label: "All", n: total }, ...STATUSES.map((s) => ({ ...s, n: count(s.value) }))].map((s) => (
           <Link
             key={s.label}
-            href={s.value ? `/admin/emails/invitations?status=${s.value}` : "/admin/emails/invitations"}
+            href={s.value ? `/emails/invitations?status=${s.value}` : "/emails/invitations"}
             aria-current={s.value === status ? "page" : undefined}
             className={`rounded-full border px-3 py-1 text-sm transition-colors ${
               s.value === status

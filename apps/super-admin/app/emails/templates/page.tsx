@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/dal";
-import { listTemplates } from "@/lib/email-admin";
+import { listTemplates } from "@/lib/emails/admin";
 import { formatDate } from "@/lib/format";
 import { EmailTabs } from "../tabs";
 
-export const metadata: Metadata = { title: "Email templates — Mergio" };
+export const metadata: Metadata = { title: "Email templates" };
 
 const GROUPS = [
   { title: "Projects", prefix: "project." },
@@ -19,7 +19,7 @@ export default async function TemplatesPage() {
   const templates = await listTemplates();
 
   return (
-    <div className="w-full">
+    <div className="p-8">
       <EmailTabs
         current="Templates"
         intro="The text of every automatic email. Edit a template to change what people receive from now on; Reset brings back the original."
@@ -32,7 +32,7 @@ export default async function TemplatesPage() {
               .filter(({ definition }) => definition.key.startsWith(group.prefix))
               .map(({ definition, custom }) => (
                 <li key={definition.key} className="border-b border-(color:--border) py-3 last:border-b-0 last:pb-0">
-                  <Link href={`/admin/emails/templates/${definition.key}`} className="group block">
+                  <Link href={`/emails/templates/${definition.key}`} className="group block">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium group-hover:text-(color:--ice)">{definition.name}</span>
                       {custom && custom.enabled && (
