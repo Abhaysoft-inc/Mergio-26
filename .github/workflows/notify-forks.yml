@@ -1,0 +1,20 @@
+name: Notify Forks
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger fork sync
+        env:
+          GH_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+        run: |
+          gh api \
+            --method POST \
+            /repos/Abhaysoft-inc/mergio-26/dispatches \
+            -f event_type=sync-upstream
