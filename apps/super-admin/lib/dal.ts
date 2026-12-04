@@ -40,15 +40,10 @@ export async function requireAdmin() {
   // 1. If session already has isAdmin, allow immediately
   if (user.isAdmin) return user;
 
-  // 2. Check if GitHub login OR email matches ADMIN_GITHUB_LOGINS
+  // 2. Check if GitHub login matches ADMIN_GITHUB_LOGINS
   const sessionLogin = user.githubLogin?.toLowerCase();
-  const sessionEmail = user.email?.toLowerCase();
 
-  const isMatch =
-    (sessionLogin && adminLogins.has(sessionLogin)) ||
-    (sessionEmail && adminLogins.has(sessionEmail));
-
-  if (isMatch) {
+  if (sessionLogin && adminLogins.has(sessionLogin)) {
     await prisma.user.update({
       where: { id: user.id },
       data: { isAdmin: true },
@@ -60,7 +55,7 @@ export async function requireAdmin() {
   // 3. Fallback: Check database directly in case user was updated in DB
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { isAdmin: true, githubLogin: true, email: true },
+    select: { isAdmin: true, githubLogin: true },
   });
 
   if (dbUser?.isAdmin) {
@@ -69,12 +64,8 @@ export async function requireAdmin() {
   }
 
   const dbLogin = dbUser?.githubLogin?.toLowerCase();
-  const dbEmail = dbUser?.email?.toLowerCase();
 
-  if (
-    (dbLogin && adminLogins.has(dbLogin)) ||
-    (dbEmail && adminLogins.has(dbEmail))
-  ) {
+  if (dbLogin && adminLogins.has(dbLogin)) {
     await prisma.user.update({
       where: { id: user.id },
       data: { isAdmin: true },
