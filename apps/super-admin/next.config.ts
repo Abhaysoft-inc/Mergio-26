@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   // Tracing starts at the repo root so the workspace packages (@repo/db, ...) are included.
   output: "standalone",
   outputFileTracingRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), "../.."),
-  transpilePackages: ["@repo/db"],
+  transpilePackages: ["@repo/db", "@repo/email"],
   serverExternalPackages: ["pg"],
   typescript: {
     ignoreBuildErrors: true,

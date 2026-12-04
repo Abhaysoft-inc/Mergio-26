@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { prisma, type Prisma } from "@repo/db";
+import { prisma } from "@repo/db";
+import { COUNTED_REPO_WHERE, LIVE_PROJECT_WHERE } from "@repo/db/project-follows";
 import { slugify } from "./projects";
 
 /** The one active season. Exactly one is meant to be active; the newest wins if that slips. */
@@ -13,15 +14,9 @@ export const activeSeason = cache(async () =>
  * A project is live (listed publicly) only when it is approved and has at least one of these,
  * so it can never go live with zero tracked repos.
  */
-export const countedRepo = {
-  approval: "APPROVED",
-  removedAt: null,
-} satisfies Prisma.ProjectRepoWhereInput;
+export const countedRepo = COUNTED_REPO_WHERE;
 
-export const liveProject = {
-  status: "APPROVED",
-  repos: { some: countedRepo },
-} satisfies Prisma.ProjectWhereInput;
+export const liveProject = LIVE_PROJECT_WHERE;
 
 /** Project admins are users who registered as maintainers (and were not turned down). */
 export async function maintainerRegistration(userId: string) {

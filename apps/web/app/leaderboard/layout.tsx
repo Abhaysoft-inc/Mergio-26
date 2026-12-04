@@ -33,6 +33,12 @@ export default async function LeaderboardLayout({
             Leaderboard
           </Link>
           <Link
+            href="/announcements"
+            className="rounded-full px-2 py-1.5 sm:px-3 text-(color:--muted) transition-colors hover:text-(color:--text)"
+          >
+            Announcements
+          </Link>
+          <Link
             href="/register"
             className="rounded-full px-2 py-1.5 sm:px-3 text-(color:--muted) transition-colors hover:text-(color:--text)"
           >

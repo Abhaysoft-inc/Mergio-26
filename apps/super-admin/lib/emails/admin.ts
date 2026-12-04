@@ -88,7 +88,7 @@ export { loadTemplate };
 // Outbox
 // ---------------------------------------------------------------------------
 
-export const OUTBOX_STATUSES = ["PENDING", "SENT", "FAILED", "CANCELLED"] as const;
+export const OUTBOX_STATUSES = ["PENDING", "SENDING", "SENT", "FAILED", "CANCELLED"] as const;
 export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
 
 export async function outboxStats() {
@@ -103,6 +103,7 @@ export async function outboxStats() {
     dailyLimit: Math.max(1, Number(process.env.EMAIL_DAILY_LIMIT) || 100),
     configured: Boolean(process.env.RESEND_API_KEY),
     pending: count("PENDING"),
+    sending: count("SENDING"),
     sent: count("SENT"),
     failed: count("FAILED"),
     cancelled: count("CANCELLED"),

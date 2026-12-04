@@ -9,6 +9,8 @@
     "start": "node --env-file-if-exists=.env dist/index.js",
     "lint": "eslint src --max-warnings 0",
     "check-types": "tsc --noEmit",
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "test:integration": "tsx --test --env-file-if-exists=.env \"src/**/*.integration.ts\"",
     "export:registrations": "tsx --env-file-if-exists=.env src/scripts/export-registrations.ts",
     "worker": "tsx --env-file-if-exists=.env src/worker-main.ts",
     "start:worker": "node --env-file-if-exists=.env dist/worker-main.js",

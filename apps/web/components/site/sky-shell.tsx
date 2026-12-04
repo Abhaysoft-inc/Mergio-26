@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { prisma } from "@repo/db";
 import { DayClouds } from "@/components/landing/art/day-clouds";
 import { IconSprite } from "@/components/landing/art/icon-sprite";
 import { Moon } from "@/components/landing/art/moon";
@@ -7,11 +8,14 @@ import { WinterScene } from "@/components/landing/art/winter-scene";
 import { HeroSnow } from "@/components/landing/snow";
 import { ThemeToggle } from "@/components/landing/theme-toggle";
 import { BrandLogo } from "@/components/site/brand-logo";
+import { NotificationBell } from "@/components/notifications/notification-bell";
+import { getSession } from "@/lib/dal";
+import { getUnreadNotificationCount } from "@/lib/notifications-service";
 
 // The landing hero's winter sky (night in dark mode, day in light mode) around an inner page:
 // the account pages and the project pages both sit in it, so they feel like part of the site.
 // `wide` lets list pages use the full content width instead of centring a single card.
-export function SkyShell({
+export async function SkyShell({
   children,
   wide,
   nav,
@@ -20,6 +24,11 @@ export function SkyShell({
   wide?: boolean;
   nav?: React.ReactNode;
 }) {
+  const session = await getSession();
+  const unreadCount = session
+    ? await getUnreadNotificationCount(session.user.id, prisma)
+    : 0;
+
   return (
     <>
       <IconSprite />
@@ -39,6 +48,7 @@ export function SkyShell({
           </Link>
           <div className="flex items-center gap-2 sm:gap-3">
             {nav}
+            {session && <NotificationBell initialUnreadCount={unreadCount} />}
             <ThemeToggle />
           </div>
         </div>

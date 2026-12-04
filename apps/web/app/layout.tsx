@@ -30,6 +30,7 @@ export default function RootLayout({
     // data-theme is set before hydration by themeInitScript, so React must not warn about it.
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${GeistSans.variable} ${GeistMono.variable} ${fingerPaint.variable}`}
       suppressHydrationWarning
     >

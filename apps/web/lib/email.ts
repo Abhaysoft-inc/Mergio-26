@@ -1,30 +1,37 @@
 import "server-only";
 import { after } from "next/server";
 import type { Prisma, prisma } from "@repo/db";
-import { unsubscribeUrl, type TemplateVars } from "@repo/email";
-import { queueTemplateEmail, sendEmails } from "@repo/email/server";
+import { resolveAppBaseUrl } from "@repo/db/unsubscribe";
+import { escapeHtml, type TemplateVars } from "@repo/email";
+import {
+  emailConfigured,
+  queueTemplateEmail,
+  renderTemplateEmail,
+  sendEmails,
+} from "@repo/email/server";
+import { createEmailUnsubscribeLink } from "./email-unsubscribe";
 
-// Email for the web app, on top of @repo/email. queueEmail() renders a template (as organizers
-// last edited it in the admin panel) into the outbox inside the caller's transaction;
-// deliverAfterResponse() sends it once the response has gone out. Anything that fails is retried
-// by the backend worker.
+// Email helpers for the web app on top of @repo/email. queueEmail() / renderTemplateEmail()
+// render organizer-customizable templates (as organizers last edited them in the admin panel)
+// into the outbox inside the caller's transaction; deliverAfterResponse() triggers non-blocking
+// fast-path delivery via sendEmails(), claiming rows atomically (SENDING) unless disabled by
+// EMAIL_FAST_PATH="false" so the backend retry worker never double-sends.
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-export const siteUrl = () => (process.env.BETTER_AUTH_URL || "https://mergio.in").replace(/\/$/, "");
+export { escapeHtml, renderTemplateEmail };
 
-/** Signs unsubscribe links; the auth secret is already private to the server. */
-const unsubscribeSecret = () => process.env.BETTER_AUTH_SECRET ?? "";
+export const siteUrl = () => resolveAppBaseUrl() ?? "https://mergio.in";
 
 export const firstNameOf = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || "there";
 
 export function unsubscribeLink(email: string) {
-  return unsubscribeUrl(siteUrl(), email, unsubscribeSecret());
+  return createEmailUnsubscribeLink(siteUrl(), email);
 }
 
 /**
  * Queues one email from a template. Returns the outbox id, or null when the template is switched
- * off or (announcements, invitations) the address unsubscribed.
+ * off, the recipient user is banned, or (for BULK emails) the address unsubscribed.
  */
 export function queueEmail(
   db: Db,
@@ -36,6 +43,7 @@ export function queueEmail(
     footerNote?: string | null;
     announcementId?: string | null;
     invitationId?: string | null;
+    dedupeKey?: string | null;
   },
 ) {
   return queueTemplateEmail(db, {
@@ -46,8 +54,12 @@ export function queueEmail(
   });
 }
 
-/** Sends queued emails once the current response has finished (server actions and route handlers). */
+/**
+ * Sends queued emails once the current response finishes when Resend is configured and
+ * `EMAIL_FAST_PATH` is not explicitly set to `"false"`. Failed sends retry via apps/backend.
+ */
 export function deliverAfterResponse(ids: (string | null | undefined)[]) {
+  if (process.env.EMAIL_FAST_PATH === "false" || !emailConfigured()) return;
   const due = ids.filter((id): id is string => Boolean(id));
   if (due.length) after(() => sendEmails(due));
 }

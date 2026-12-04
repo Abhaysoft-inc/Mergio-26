@@ -57,6 +57,11 @@ export default async function ProfilePage() {
       <PageHeader
         title="My profile"
         description="Your account details and the roles you hold this season."
+        actions={
+          <Link className="btn btn-ghost btn-sm" href="/notifications">
+            <Icon name="bell" size={15} /> Notification preferences
+          </Link>
+        }
       />
 
       <section className="panel panel-featured mb-4 flex flex-wrap items-center gap-5 px-6 py-6">

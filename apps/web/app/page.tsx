@@ -1,3 +1,4 @@
+import { prisma } from "@repo/db";
 import { About } from "@/components/landing/about";
 import { IconSprite } from "@/components/landing/art/icon-sprite";
 import { Faq } from "@/components/landing/faq";
@@ -12,15 +13,19 @@ import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteHeader } from "@/components/landing/site-header";
 import { NightSnow } from "@/components/landing/snow";
 import { Timeline } from "@/components/landing/timeline";
-import { getViewer } from "@/lib/dal";
+import { getSession, getViewer } from "@/lib/dal";
+import { getUnreadNotificationCount } from "@/lib/notifications-service";
 
 export default async function HomePage() {
   // Signed-in visitors see "Dashboard" where others see "Register".
-  const viewer = await getViewer();
+  const [viewer, session] = await Promise.all([getViewer(), getSession()]);
+  const unreadCount = session
+    ? await getUnreadNotificationCount(session.user.id, prisma)
+    : null;
   return (
     <>
       <IconSprite />
-      <SiteHeader viewer={viewer} />
+      <SiteHeader viewer={viewer} unreadCount={unreadCount} />
       <main id="top">
         <Hero viewer={viewer} />
         {/* Continuous winter-night background behind every section below the hero. */}

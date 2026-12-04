@@ -8,9 +8,14 @@ import {
   Section,
   StatTile,
 } from "@/components/app/ui";
+import { IssueRow } from "@/components/dashboard/issue-row";
 import { PrItem } from "@/components/dashboard/pr-item";
 import { Icon } from "@/components/landing/icon";
+import { FollowProjectButton } from "@/components/projects/follow-project-button";
+import { excerpt } from "@/components/projects/markdown";
 import { StatusBadge } from "@/components/projects/status-badge";
+import { AUDIENCE_LABELS } from "@/lib/announcements-schema";
+import { listPublicAnnouncements } from "@/lib/announcements-service";
 import {
   contributorPullRequests,
   contributorStats,
@@ -18,10 +23,11 @@ import {
   type ContributorStats,
   type SeasonInfo,
 } from "@/lib/contributor";
-import { requireUser } from "@/lib/dal";
+import { getRoles, requireUser } from "@/lib/dal";
 import { formatDate, formatDateTime, plural } from "@/lib/format";
 import { mentorQueue } from "@/lib/mentor-dashboard";
 import { linkMentorInvites } from "@/lib/mentor-service";
+import { loadFollowedProjectsDashboard } from "@/lib/project-follows-service";
 import { activeSeason } from "@/lib/projects-server";
 import { roleInfo } from "@/lib/registration";
 
@@ -38,7 +44,7 @@ const statusStyle = {
 export default async function DashboardPage() {
   const user = await requireUser();
   await linkMentorInvites(user);
-  const [registrations, projects, season] = await Promise.all([
+  const [registrations, projects, season, roles] = await Promise.all([
     prisma.registration.findMany({
       where: { userId: user.id },
       select: { id: true, role: true, status: true },
@@ -56,6 +62,7 @@ export default async function DashboardPage() {
       },
     }),
     activeSeason(),
+    getRoles(),
   ]);
   const maintainer = registrations.some(
     (registration) =>
@@ -65,6 +72,18 @@ export default async function DashboardPage() {
     (registration) =>
       registration.role === "CONTRIBUTOR" && registration.status === "APPROVED",
   );
+  const announcementResult = await listPublicAnnouncements(
+    roles,
+    {
+      limit: 2,
+      isAuthenticated: true,
+      hasMaintainerRegistration: maintainer,
+    },
+    prisma,
+  );
+  const topAnnouncements = announcementResult.ok
+    ? announcementResult.announcements
+    : [];
   const firstName = user.name.split(" ")[0] || user.githubLogin || "there";
 
   if (registrations.length === 0) {
@@ -126,11 +145,60 @@ export default async function DashboardPage() {
 
       {season && <SeasonWindow season={season} />}
 
+      {topAnnouncements.length > 0 && (
+        <Section
+          className="mb-4"
+          title="Announcements"
+          icon="megaphone"
+          flush
+          action={
+            <Link
+              className="text-sm font-medium text-(color:--ice) hover:underline"
+              href="/announcements"
+            >
+              View all →
+            </Link>
+          }
+        >
+          <List>
+            {topAnnouncements.map((item) => (
+              <li key={item.id} className="app-row-link">
+                <Link href={`/announcements#${item.id}`} className="group">
+                  <span className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex flex-wrap items-center gap-2 font-medium group-hover:text-(color:--ice)">
+                      {item.pinned && (
+                        <span className="rounded-full bg-(color:--ice-soft) px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider text-(color:--ice) uppercase">
+                          Pinned
+                        </span>
+                      )}
+                      {item.title}
+                    </span>
+                    <span className="font-mono text-[11px] text-(color:--dim)">
+                      {AUDIENCE_LABELS[item.audience]} ·{" "}
+                      {formatDate(
+                        item.publishedAt
+                          ? new Date(item.publishedAt)
+                          : new Date(item.createdAt),
+                      )}
+                    </span>
+                  </span>
+                  <span className="mt-1 block text-sm text-(color:--muted)">
+                    {excerpt(item.content, 140)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </List>
+        </Section>
+      )}
+
       {season && <MentoringSummary userId={user.id} season={season} />}
 
       {contributor && season && (
         <ContributorView userId={user.id} season={season} />
       )}
+
+      <FollowedProjectsSection userId={user.id} season={season} />
 
       {maintainer && (
         <Section
@@ -208,6 +276,106 @@ export default async function DashboardPage() {
         </section>
       )}
     </>
+  );
+}
+
+/** Followed projects and their latest open program issues, for every signed-in user. */
+async function FollowedProjectsSection({
+  userId,
+  season,
+}: {
+  userId: string;
+  season: SeasonInfo | null;
+}) {
+  const data = await loadFollowedProjectsDashboard(userId, season, {}, prisma);
+
+  return (
+    <Section
+      className="mt-4"
+      title="Followed projects"
+      icon="repo"
+      action={
+        <Link
+          className="text-sm font-medium text-(color:--ice) hover:underline"
+          href="/projects"
+        >
+          Browse projects
+        </Link>
+      }
+    >
+      {!data.hasActiveSeason ? (
+        <p className="m-0 text-sm text-(color:--muted)">
+          There isn&apos;t an active season right now. Once a season starts,
+          projects you follow and their open issues will show up here.
+        </p>
+      ) : data.projects.length === 0 ? (
+        <EmptyState
+          compact
+          animal="seal"
+          title="No followed projects yet"
+          action={
+            <Link className="btn btn-ghost btn-sm" href="/projects">
+              Browse projects
+            </Link>
+          }
+        >
+          Follow participating projects to track their open issues here.
+        </EmptyState>
+      ) : (
+        <>
+          <ul className="m-0 list-none p-0">
+            {data.projects.map((item) => (
+              <li
+                key={item.project.id}
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-(color:--panel-border) py-3.5 first:pt-0 last:border-b-0 last:pb-0"
+              >
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/projects/${item.project.slug}`}
+                    className="font-medium hover:text-(color:--ice)"
+                  >
+                    {item.project.name}
+                  </Link>
+                  <p className="m-0 mt-0.5 font-mono text-xs text-(color:--dim)">
+                    {plural(item.project.repos.length, "repo")} ·{" "}
+                    {item.project.license}
+                    {item.project.techStack.length > 0
+                      ? ` · ${item.project.techStack.slice(0, 3).join(", ")}`
+                      : ""}
+                  </p>
+                </div>
+                <FollowProjectButton
+                  projectId={item.project.id}
+                  projectName={item.project.name}
+                  initialFollowed={true}
+                  initialFollowerCount={item.followerCount}
+                  isSignedIn={true}
+                  returnTo="/dashboard"
+                  compact
+                />
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-6 border-t border-(color:--panel-border) pt-5">
+            <h3 className="m-0 font-mono text-xs font-medium tracking-[.14em] text-(color:--dim) uppercase">
+              Recent open issues
+            </h3>
+            {data.issues.length > 0 ? (
+              <ul className="mt-4 mb-0 list-none p-0">
+                {data.issues.map((issue) => (
+                  <IssueRow key={issue.id} issue={issue} />
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 mb-0 text-sm text-(color:--muted)">
+                No open program issues across your followed projects right now.
+              </p>
+            )}
+          </div>
+        </>
+      )}
+    </Section>
   );
 }
 

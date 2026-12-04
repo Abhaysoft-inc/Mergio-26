@@ -1,4 +1,5 @@
 import { prisma, type ScoreReason } from "@repo/db";
+import type { NotificationAndEmailDbClient } from "@repo/db/notifications";
 import {
   evaluatePullRequest,
   istDay,
@@ -9,6 +10,10 @@ import {
   type Evaluation,
 } from "@repo/scoring";
 import { enqueueJobs, ledgerOpen, projectStaffIds } from "@repo/scoring/server";
+import {
+  notifyPrInvalidatedEvent,
+  notifyPrScoredEvent,
+} from "../notifications/events";
 import { awardBadges } from "./badges";
 import { scoreMentorPoints } from "./mentor-points";
 
@@ -179,14 +184,19 @@ export async function scorePullRequest(pullRequestId: string, now = new Date()) 
     return;
   }
 
-  const evaluation = await prisma.$transaction(async (tx) => {
+  const outcome = await prisma.$transaction(async (tx) => {
     // One contributor's PRs are scored one at a time, so the daily cap can't be overrun.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`score:${authorId}`}))`;
     // Re-checked under the season lock: it may have been finalized since the check above.
     if (!(await ledgerOpen(tx, season.id))) return;
 
     // Everything the outcome depends on is read under the lock, the per-project caps included.
-    const evaluation = evaluate(await capCounts(tx));
+    const [lockedPr, counts] = await Promise.all([
+      tx.pullRequest.findUnique({ where: { id: pr.id }, select: { scoreStatus: true } }),
+      capCounts(tx),
+    ]);
+    if (!lockedPr) return;
+    const evaluation = evaluate(counts);
     const fields = statusFields(evaluation);
     const desired = evaluation.status === "SCORED" ? evaluation.awards : [];
     const reason = reasonOf(evaluation);
@@ -273,12 +283,93 @@ export async function scorePullRequest(pullRequestId: string, now = new Date()) 
         });
       }
     }
-    return evaluation;
+    return {
+      evaluation,
+      points: net,
+      previousStatus: lockedPr.scoreStatus,
+      // Pre-change ScoreEvent ledger count under the PR advisory lock versions each score/invalidation cycle.
+      eventSequence: existing.length,
+    };
   });
 
   // Undefined when the season was finalized meanwhile: nothing was written, so there is nothing
   // to follow up on.
-  if (!evaluation) return;
+  if (!outcome) return;
+  const { evaluation, points, previousStatus, eventSequence } = outcome;
   await scoreMentorPoints(pr.id);
+
+  // Dispatch post-commit only on genuine status transitions; caught so alert errors never break scoring.
+  if (
+    (evaluation.status === "SCORED" && previousStatus !== "SCORED") ||
+    (evaluation.status === "INVALIDATED" && previousStatus !== "INVALIDATED")
+  ) {
+    try {
+      await notifyPullRequestOutcome({
+        authorId,
+        pullRequestId: pr.id,
+        prNumber: pr.number,
+        prTitle: pr.title,
+        repoFullName: `${repo.owner}/${repo.name}`,
+        status: evaluation.status,
+        points,
+        notes: evaluation.status === "SCORED" ? evaluation.notes : undefined,
+        reason: evaluation.status === "INVALIDATED" ? (evaluation.reason as ScoreReason) : undefined,
+        eventSequence,
+      });
+    } catch (error) {
+      console.error(`PR notification failed for ${pr.id}`, error);
+    }
+  }
+
   if (evaluation.status === "SCORED") await awardBadges(season.id, authorId, now);
+}
+
+/** Looks up the PR author and dispatches the transactional PR score/invalidation notification. */
+export async function notifyPullRequestOutcome(
+  input: {
+    authorId: string;
+    pullRequestId: string;
+    prNumber: number;
+    prTitle: string;
+    repoFullName: string;
+    status: "SCORED" | "INVALIDATED";
+    points: number;
+    notes?: string[];
+    reason?: ScoreReason;
+    eventSequence?: number;
+  },
+  db: NotificationAndEmailDbClient = prisma,
+) {
+  const recipient = await db.user.findUnique({
+    where: { id: input.authorId },
+    select: { id: true, email: true, name: true, bannedAt: true },
+  });
+  if (!recipient) return null;
+  if (input.status === "SCORED") {
+    return notifyPrScoredEvent(
+      {
+        user: recipient,
+        pullRequestId: input.pullRequestId,
+        prNumber: input.prNumber,
+        prTitle: input.prTitle,
+        repoFullName: input.repoFullName,
+        points: input.points,
+        notes: input.notes,
+        eventSequence: input.eventSequence,
+      },
+      db,
+    );
+  }
+  return notifyPrInvalidatedEvent(
+    {
+      user: recipient,
+      pullRequestId: input.pullRequestId,
+      prNumber: input.prNumber,
+      prTitle: input.prTitle,
+      repoFullName: input.repoFullName,
+      reason: input.reason as ScoreReason,
+      eventSequence: input.eventSequence,
+    },
+    db,
+  );
 }

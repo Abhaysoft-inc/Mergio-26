@@ -18,7 +18,7 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
     where: { id },
     include: { sentBy: { select: { name: true } } },
   });
-  if (!announcement) notFound();
+  if (!announcement || announcement.kind !== "EMAIL_CAMPAIGN") notFound();
 
   if (announcement.status === "SENT") {
     const [byStatus, sample] = await Promise.all([

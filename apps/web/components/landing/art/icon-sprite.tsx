@@ -192,6 +192,30 @@ export function IconSprite() {
           </g>
           <circle cx="12" cy="17.2" r="1.1" fill="currentColor" />
         </symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </g>
+        </symbol>
+        <symbol id="i-megaphone" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m3 11 18-5v12L3 14v-3Z" />
+            <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+          </g>
+        </symbol>
       </defs>
     </svg>
   );
