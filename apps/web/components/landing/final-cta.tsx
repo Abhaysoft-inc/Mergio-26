@@ -1,11 +1,13 @@
-import { accountLink, links, type Viewer } from "@/lib/content";
+import { accountLink, links, registrationsAreOpen, type Viewer } from "@/lib/content";
 import { FinalScene } from "./art/final-scene";
 import { Icon } from "./icon";
 
-const COPY: Record<Viewer, { title: string; text: string }> = {
+const copyFor = (open: boolean): Record<Viewer, { title: string; text: string }> => ({
   "signed-out": {
     title: "Ready to make your first merge?",
-    text: "Registrations open soon. Sign in with GitHub to get notified when Mergio begins.",
+    text: open
+      ? "Registrations are open. Sign in with GitHub to register; contributions start on 1 February."
+      : "Registrations open on 12 December. Sign in with GitHub to get notified when Mergio begins.",
   },
   unregistered: {
     title: "Almost there.",
@@ -15,11 +17,11 @@ const COPY: Record<Viewer, { title: string; text: string }> = {
     title: "You're registered.",
     text: "Your dashboard shows your roles and what happens next.",
   },
-};
+});
 
 export function FinalCta({ viewer }: { viewer: Viewer }) {
   const account = accountLink(viewer);
-  const copy = COPY[viewer];
+  const copy = copyFor(registrationsAreOpen())[viewer];
   return (
     <section className="final" id="register">
       <FinalScene />

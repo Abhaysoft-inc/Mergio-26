@@ -8,6 +8,7 @@ import {
   Section,
   StatTile,
 } from "@/components/app/ui";
+import { IdCardPanel } from "@/components/dashboard/id-card-panel";
 import { IssueRow } from "@/components/dashboard/issue-row";
 import { PrItem } from "@/components/dashboard/pr-item";
 import { Icon } from "@/components/landing/icon";
@@ -144,6 +145,8 @@ export default async function DashboardPage() {
       />
 
       {season && <SeasonWindow season={season} />}
+
+      <IdCardPanel login={user.githubLogin ?? null} />
 
       {topAnnouncements.length > 0 && (
         <Section
