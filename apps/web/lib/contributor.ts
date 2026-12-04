@@ -11,6 +11,7 @@ import {
   type ScoringRules,
 } from "@repo/scoring";
 import { badgeStatsOf, standingOf } from "@repo/scoring/server";
+import { activeProgramRepoWhere, presentProgramIssue, PROGRAM_ISSUE_SELECT } from "./issues";
 import { activeSeason } from "./projects-server";
 
 // The contributor dashboard's data (F-10): stats, PRs, the points ledger and recommendations.
@@ -368,35 +369,18 @@ export async function recommendedIssues(userId: string, season: SeasonInfo, take
   const where: Prisma.ProgramIssueWhereInput = {
     state: "OPEN",
     assigneeCount: 0,
-    repo: {
-      approval: "APPROVED",
-      removedAt: null,
-      trackingStatus: "ACTIVE",
-      project: {
-        seasonId: season.id,
-        status: "APPROVED",
-        // Staff can't score on their own project, so don't suggest it.
-        ownerId: { not: userId },
-        mentors: { none: { userId } },
-      },
-    },
+    repo: activeProgramRepoWhere(season.id, {
+      // Staff can't score on their own project, so don't suggest it.
+      ownerId: { not: userId },
+      mentors: { none: { userId } },
+    }),
   };
-  const select = {
-    id: true,
-    number: true,
-    title: true,
-    url: true,
-    level: true,
-    labels: true,
-    githubCreatedAt: true,
-    repo: { select: { owner: true, name: true, project: { select: { slug: true, name: true } } } },
-  } satisfies Prisma.ProgramIssueSelect;
 
   const atLevel = await prisma.programIssue.findMany({
     where: { ...where, level },
     orderBy: { githubCreatedAt: "desc" },
     take,
-    select,
+    select: PROGRAM_ISSUE_SELECT,
   });
   const rest =
     atLevel.length < take
@@ -404,22 +388,12 @@ export async function recommendedIssues(userId: string, season: SeasonInfo, take
           where: { ...where, id: { notIn: atLevel.map((issue) => issue.id) }, level: { not: null } },
           orderBy: { githubCreatedAt: "desc" },
           take: take - atLevel.length,
-          select,
+          select: PROGRAM_ISSUE_SELECT,
         })
       : [];
+  const rules = seasonRules(season);
   return {
     level,
-    issues: [...atLevel, ...rest].map((issue) => ({
-      id: issue.id,
-      number: issue.number,
-      title: issue.title,
-      url: issue.url,
-      level: issue.level,
-      levelName: issue.level ? LEVEL_NAMES[issue.level] : null,
-      points: issue.level ? seasonRules(season).points.levels[issue.level] : null,
-      repo: `${issue.repo.owner}/${issue.repo.name}`,
-      project: issue.repo.project,
-      openedAt: issue.githubCreatedAt,
-    })),
+    issues: [...atLevel, ...rest].map((issue) => presentProgramIssue(issue, rules)),
   };
 }

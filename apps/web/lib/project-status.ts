@@ -1,12 +1,16 @@
 import "server-only";
 import { prisma, type ProjectStatus } from "@repo/db";
-import { deliverAfterResponse, firstNameOf, queueEmail } from "./email";
+import {
+  isEligibleNotificationRecipient,
+  notifyAndQueueEmail,
+} from "@repo/db/notifications";
+import { deliverAfterResponse, firstNameOf, renderTemplateEmail, siteUrl } from "./email";
 import { statusInfo } from "./projects";
 
-// Every project status change goes through changeProjectStatus(): it checks the transition,
-// updates the status only if nobody changed it meanwhile, records the change in the review
-// history and emails the project admin, all in one transaction. It does not check who is
-// asking; callers do (the owner submits, organizers decide).
+// Every project status change goes through changeProjectStatus(): it validates the transition,
+// updates status only if unchanged concurrently, updates MaintainerInvitation progress (PR #111),
+// records review history, renders the customizable @repo/email template, and creates both the
+// in-app Notification and EmailOutbox row in the same transaction.
 
 /** Allowed moves. The project admin submits and resubmits; organizers do the rest. */
 export const TRANSITIONS: Record<ProjectStatus, readonly ProjectStatus[]> = {
@@ -25,6 +29,57 @@ export const NEEDS_PUBLIC_REASON: readonly ProjectStatus[] = [
 ];
 
 export class StatusChangeError extends Error {}
+
+export const githubAppInstallUrl = () => {
+  const slug = process.env.GITHUB_APP_SLUG;
+  return slug
+    ? `https://github.com/apps/${encodeURIComponent(slug)}/installations/new`
+    : null;
+};
+
+/** The @repo/email template key for each project status transition. */
+const STATUS_TEMPLATE: Record<ProjectStatus, string> = {
+  DRAFT: "project.draft",
+  SUBMITTED: "project.submitted",
+  UNDER_REVIEW: "project.under_review",
+  CHANGES_REQUESTED: "project.changes_requested",
+  APPROVED: "project.approved",
+  REJECTED: "project.rejected",
+};
+
+function statusNotificationCopy(name: string, status: ProjectStatus, reason: string | null) {
+  const copy: Record<ProjectStatus, { title: string; summary: string }> = {
+    DRAFT: {
+      title: `${name} is back to draft`,
+      summary: `${name} is back to draft. You can edit it and submit again.`,
+    },
+    SUBMITTED: {
+      title: `We received ${name}`,
+      summary: `Thanks for submitting ${name} to Mergio. The team will review it and email you when its status changes.`,
+    },
+    UNDER_REVIEW: {
+      title: `${name} is under review`,
+      summary: `The Mergio team has started reviewing ${name}.`,
+    },
+    CHANGES_REQUESTED: {
+      title: `Changes requested for ${name}`,
+      summary: `The Mergio team reviewed ${name} and asked for a few changes before it can be approved.`,
+    },
+    APPROVED: {
+      title: `${name} is approved for Mergio`,
+      summary: `Good news: ${name} is approved and now listed on Mergio.`,
+    },
+    REJECTED: {
+      title: `Update on ${name}`,
+      summary: `Thank you for applying with ${name}. The Mergio team could not approve it for this season.`,
+    },
+  };
+  const base = copy[status];
+  return {
+    title: base.title,
+    body: reason ? `${base.summary} Reason: ${reason}` : base.summary,
+  };
+}
 
 export async function changeProjectStatus({
   projectId,
@@ -60,10 +115,11 @@ export async function changeProjectStatus({
       const repos = await tx.projectRepo.count({
         where: { projectId, removedAt: null, approval: { not: "REJECTED" } },
       });
-      if (repos === 0)
+      if (repos === 0) {
         throw new StatusChangeError(
           "A project needs at least one repo to be approved.",
         );
+      }
     }
 
     const now = new Date();
@@ -92,7 +148,7 @@ export async function changeProjectStatus({
       });
     }
 
-    // A maintainer who came through an invitation: keep the invitation's progress in step.
+    // Keep invited maintainers' invitation progression in step with project milestones (PR #111).
     const invitationStep = to === "SUBMITTED" ? "SUBMITTED" : to === "APPROVED" ? "APPROVED" : null;
     if (invitationStep) {
       const owner = await tx.project.findUniqueOrThrow({ where: { id: projectId }, select: { ownerId: true } });
@@ -102,7 +158,7 @@ export async function changeProjectStatus({
       });
     }
 
-    await tx.projectReview.create({
+    const review = await tx.projectReview.create({
       data: {
         projectId,
         actorId,
@@ -111,6 +167,7 @@ export async function changeProjectStatus({
         internalNote: internalNote?.trim() || null,
         publicReason: reason,
       },
+      select: { id: true },
     });
 
     const project = await tx.project.findUniqueOrThrow({
@@ -118,20 +175,42 @@ export async function changeProjectStatus({
       select: {
         name: true,
         slug: true,
-        owner: { select: { id: true, email: true, name: true } },
+        owner: { select: { id: true, email: true, name: true, bannedAt: true } },
       },
     });
-    return queueEmail(tx, STATUS_TEMPLATE[to], {
-      toEmail: project.owner.email,
-      toUserId: project.owner.id,
-      vars: {
-        firstName: firstNameOf(project.owner.name),
-        projectName: project.name,
-        manageUrl: `${siteUrl()}/projects/${project.slug}/manage`,
-        reason,
-        installUrl: githubAppInstallUrl(),
-      },
+
+    const copy = statusNotificationCopy(project.name, to, reason);
+    const manageUrl = `${siteUrl()}/projects/${project.slug}/manage`;
+    const rendered = await renderTemplateEmail(tx, STATUS_TEMPLATE[to], {
+      firstName: firstNameOf(project.owner.name),
+      siteUrl: siteUrl(),
+      projectName: project.name,
+      manageUrl,
+      reason,
+      installUrl: githubAppInstallUrl(),
     });
+
+    // Queue notification + email atomically keyed by ProjectReview.id to avoid duplicate alerts.
+    const notified = await notifyAndQueueEmail(tx, {
+      userId: project.owner.id,
+      category: "project-status",
+      title: copy.title,
+      body: copy.body,
+      href: `/projects/${project.slug}/manage`,
+      dedupeKey: `project-status:${review.id}`,
+      recipientBanned: !isEligibleNotificationRecipient(project.owner),
+      email: rendered
+        ? {
+            toEmail: project.owner.email,
+            subject: rendered.subject,
+            text: rendered.text,
+            html: rendered.html,
+            templateKey: rendered.key,
+            kind: rendered.kind,
+          }
+        : null,
+    });
+    return notified.emailId;
   });
 
   deliverAfterResponse([emailId]);
@@ -150,32 +229,7 @@ export async function addReviewNote(
   });
 }
 
-// ---------------------------------------------------------------------------
-// The status emails
-// ---------------------------------------------------------------------------
-
-const siteUrl = () =>
-  (process.env.BETTER_AUTH_URL || "https://mergio.in").replace(/\/$/, "");
-
-/** The GitHub App install page, once the app exists (F-06). */
-export const githubAppInstallUrl = () => {
-  const slug = process.env.GITHUB_APP_SLUG;
-  return slug
-    ? `https://github.com/apps/${encodeURIComponent(slug)}/installations/new`
-    : null;
-};
-
-/** The email template for each status a project can move to (see packages/email). */
-const STATUS_TEMPLATE: Record<ProjectStatus, string> = {
-  DRAFT: "project.draft",
-  SUBMITTED: "project.submitted",
-  UNDER_REVIEW: "project.under_review",
-  CHANGES_REQUESTED: "project.changes_requested",
-  APPROVED: "project.approved",
-  REJECTED: "project.rejected",
-};
-
-/** The template and variables telling the project admin whether a repo they added was accepted. */
+/** Template payload + notification summary telling the PA whether an added repo was accepted. */
 export function repoDecisionEmail({
   project,
   repo,
@@ -187,10 +241,16 @@ export function repoDecisionEmail({
   accept: boolean;
   reason: string | null;
 }) {
+  const title = accept
+    ? `${repo} is now part of ${project.name}`
+    : `${repo} was not added to ${project.name}`;
   return {
     key: accept ? "project.repo_accepted" : "project.repo_rejected",
+    title,
+    body: reason ? `${title}. Reason: ${reason}` : title,
     vars: {
       firstName: firstNameOf(project.owner.name),
+      siteUrl: siteUrl(),
       projectName: project.name,
       repo,
       reason,

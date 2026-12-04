@@ -1,6 +1,10 @@
 import "server-only";
 import { prisma, type ProjectStatus } from "@repo/db";
-import { deliverAfterResponse, queueEmail } from "./email";
+import {
+  isEligibleNotificationRecipient,
+  notifyAndQueueEmail,
+} from "@repo/db/notifications";
+import { deliverAfterResponse, renderTemplateEmail } from "./email";
 import {
   GitHubAuthError,
   GitHubRateLimitError,
@@ -42,6 +46,7 @@ export type Failure = {
   ok: false;
   status: 400 | 401 | 403 | 404 | 409 | 429 | 502;
   message: string;
+  currentStatus?: string;
   errors?: Partial<Record<ProjectField, string>>;
   /** Per-repo problems found on GitHub, keyed "owner/name". */
   repoProblems?: Record<string, string[]>;
@@ -649,7 +654,7 @@ export async function decideRepo(
           name: true,
           slug: true,
           status: true,
-          owner: { select: { id: true, email: true, name: true } },
+          owner: { select: { id: true, email: true, name: true, bannedAt: true } },
         },
       },
     },
@@ -666,36 +671,55 @@ export async function decideRepo(
     return fail(400, "Tell the project admin why the repo was rejected.");
 
   const fullName = `${repo.owner}/${repo.name}`;
-  const emailId = await prisma.$transaction(async (tx) => {
+  const outcome = await prisma.$transaction(async (tx) => {
     const { count } = await tx.projectRepo.updateMany({
       where: { id: repo.id, approval: "PENDING", removedAt: null },
       data: { approval: accept ? "APPROVED" : "REJECTED" },
     });
     if (count === 0) return null;
-    await tx.projectReview.create({
+    const review = await tx.projectReview.create({
       data: {
         projectId: repo.project.id,
         actorId: actor.id,
         internalNote: `${accept ? "Accepted" : "Rejected"} repo ${fullName}`,
         publicReason: reason,
       },
+      select: { id: true },
     });
-    const email = repoDecisionEmail({ project: repo.project, repo: fullName, accept, reason });
-    // undefined (not null) means "nobody else decided meanwhile", even if the template is off.
-    return (
-      (await queueEmail(tx, email.key, {
-        toEmail: repo.project.owner.email,
-        toUserId: repo.project.owner.id,
-        vars: email.vars,
-      })) ?? undefined
-    );
+    const email = repoDecisionEmail({
+      project: repo.project,
+      repo: fullName,
+      accept,
+      reason,
+    });
+    const rendered = await renderTemplateEmail(tx, email.key, email.vars);
+    const notified = await notifyAndQueueEmail(tx, {
+      userId: repo.project.owner.id,
+      category: "project-status",
+      title: email.title,
+      body: email.body,
+      href: `/projects/${repo.project.slug}/manage`,
+      dedupeKey: `project-repo:${review.id}`,
+      recipientBanned: !isEligibleNotificationRecipient(repo.project.owner),
+      email: rendered
+        ? {
+            toEmail: repo.project.owner.email,
+            subject: rendered.subject,
+            text: rendered.text,
+            html: rendered.html,
+            templateKey: rendered.key,
+            kind: rendered.kind,
+          }
+        : null,
+    });
+    return { emailId: notified.emailId };
   });
-  if (emailId === null)
+  if (!outcome)
     return fail(
       409,
       "Someone decided on this repo meanwhile. Reload to see it.",
     );
-  deliverAfterResponse([emailId]);
+  deliverAfterResponse([outcome.emailId]);
   return { ok: true };
 }
 

@@ -1,162 +1,205 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@repo/db";
+import { prisma, type RegistrationStatus } from "@repo/db";
+import {
+  isEligibleNotificationRecipient,
+  notifyAndQueueEmail,
+  registrationDecisionDedupeKey,
+} from "@repo/db/notifications";
 import { enqueueJobs } from "@/lib/queue";
 import { requireAdmin } from "@/lib/dal";
 import { writeAuditLog } from "@/lib/audit";
-import { deliverAfterResponse, escapeHtml, queueEmail } from "@/lib/email";
+import {
+  deliverAfterResponse,
+  firstNameOf,
+  renderTemplateEmail,
+  siteUrl,
+} from "@/lib/email";
 
-export async function approveRegistration(registrationId: string) {
+export type RegistrationReviewActionResult =
+  | { ok: true; status: "APPROVED" | "REJECTED" }
+  | { ok: false; error: string; currentStatus?: RegistrationStatus | null };
+
+/**
+ * Shared server-action handler for Super Admin registration approvals/rejections.
+ * Preserves PR #107's `CONTRIBUTOR` role guard while combining optimistic locking
+ * on `(id, status, reviewedAt)`, transactional notification + template-rendered
+ * EmailOutbox queuing (`registrationDecisionDedupeKey`), and post-commit fast-path delivery.
+ */
+async function reviewRegistrationDecision(
+  registrationId: string,
+  decision: "APPROVED" | "REJECTED",
+): Promise<RegistrationReviewActionResult> {
   const admin = await requireAdmin();
 
-  const registration = await prisma.registration.findUniqueOrThrow({
+  const registration = await prisma.registration.findUnique({
     where: { id: registrationId },
-    include: { user: { select: { id: true, name: true, email: true } } },
+    include: { user: { select: { id: true, name: true, email: true, bannedAt: true } } },
   });
-  // Only mentor/maintainer registrations are reviewed (same as reviewParticipant); repeats are no-ops.
-  if (registration.role === "CONTRIBUTOR" || registration.status === "APPROVED") return;
-
-  const roleName = registration.role === "MENTOR" ? "mentor" : "maintainer";
-  const webUrl = process.env.NEXT_PUBLIC_WEB_URL || "https://mergio.in";
-  const url = `${webUrl}/dashboard`;
-
-  const subject = `You're approved as a Mergio ${roleName}`;
-  const body = `You're approved as a ${roleName} for Mergio. ${
-    registration.role === "MENTOR"
-      ? "Once a project admin adds you to their project, its review queue appears on your dashboard."
-      : "You can submit your project from your dashboard."
-  }`;
-
-  const emailId = await prisma.$transaction(async (tx) => {
-    // Conditional update so two admins clicking at once send only one email.
-    const changed = await tx.registration.updateMany({
-      where: { id: registrationId, status: { not: "APPROVED" } },
-      data: {
-        status: "APPROVED",
-        reviewedAt: new Date(),
-        reviewedById: admin.id,
-      },
-    });
-    if (changed.count === 0) return null;
-
-    return queueEmail(tx, {
-      toEmail: registration.user.email,
-      toUserId: registration.user.id,
-      category: "registration-status",
-      subject,
-      text: `Hi ${registration.user.name},\n\n${body}\n\n${url}\n`,
-      html: `<p>Hi ${escapeHtml(registration.user.name)},</p><p>${escapeHtml(body)}</p><p><a href="${url}">Open your dashboard</a></p>`,
-    });
-  });
-
-  if (!emailId) return;
-  deliverAfterResponse([emailId]);
-
-  // If mentor, trigger repo access check and user rescore via scoring queue
-  if (registration.role === "MENTOR") {
-    const projects = await prisma.projectMentor.findMany({
-      where: { userId: registration.userId },
-      select: { projectId: true },
-    });
-
-    await enqueueJobs([
-      { kind: "USER_RESCORE", payload: { userId: registration.userId } },
-      ...projects.map((row) => ({ kind: "MENTOR_ACCESS" as const, payload: { projectId: row.projectId } })),
-    ]);
+  if (!registration) {
+    return { ok: false, error: "Registration not found.", currentStatus: null };
+  }
+  // PR #107 guard: only mentor and maintainer registrations are reviewed.
+  if (registration.role === "CONTRIBUTOR") {
+    return {
+      ok: false,
+      error: "Contributor registrations do not require review.",
+      currentStatus: registration.status,
+    };
+  }
+  if (registration.status === decision) {
+    return { ok: true, status: decision };
   }
 
-  await writeAuditLog({
-    actorId: admin.id,
-    action: "APPROVE_REGISTRATION",
-    entity: "Registration",
-    entityId: registrationId,
-    before: { status: registration.status },
-    after: { status: "APPROVED", role: registration.role },
-  });
-
-  revalidatePath("/queues/projects");
-  revalidatePath("/queues/mentors");
-  revalidatePath(`/users/${registration.userId}`);
-}
-
-export async function rejectRegistration(registrationId: string) {
-  const admin = await requireAdmin();
-
-  const registration = await prisma.registration.findUniqueOrThrow({
-    where: { id: registrationId },
-    include: { user: { select: { id: true, name: true, email: true } } },
-  });
-  // Only mentor/maintainer registrations are reviewed (same as reviewParticipant); repeats are no-ops.
-  if (registration.role === "CONTRIBUTOR" || registration.status === "REJECTED") return;
-
   const roleName = registration.role === "MENTOR" ? "mentor" : "maintainer";
-  const webUrl = process.env.NEXT_PUBLIC_WEB_URL || "https://mergio.in";
-  const url = `${webUrl}/dashboard`;
+  const webUrl = siteUrl();
+  const approved = decision === "APPROVED";
 
-  const subject = `Your Mergio ${roleName} registration`;
-  const body = `Thanks for registering as a ${roleName} for Mergio. The team couldn't approve it this time. You can still take part as a contributor.`;
+  const subject = approved
+    ? `You're approved as a Mergio ${roleName}`
+    : `Your Mergio ${roleName} registration`;
+  const body = approved
+    ? `You're approved as a ${roleName} for Mergio. ${
+        registration.role === "MENTOR"
+          ? "Once a project admin adds you to their project, its review queue appears on your dashboard."
+          : "You can submit your project from your dashboard."
+      }`
+    : `Thanks for registering as a ${roleName} for Mergio. The team couldn't approve it this time. You can still take part as a contributor.`;
 
-  // Find assigned projects before transaction if mentor
+  const templateKey =
+    decision === "REJECTED"
+      ? "registration.rejected"
+      : registration.role === "MENTOR"
+        ? "registration.mentor_approved"
+        : "registration.maintainer_approved";
+
+  // Find assigned projects before transaction when revoking a mentor.
   let affectedProjects: { projectId: string }[] = [];
-  if (registration.role === "MENTOR") {
+  if (!approved && registration.role === "MENTOR") {
     affectedProjects = await prisma.projectMentor.findMany({
       where: { userId: registration.userId },
       select: { projectId: true },
     });
   }
 
-  const emailId = await prisma.$transaction(async (tx) => {
-    // Conditional update so two admins clicking at once send only one email.
-    const changed = await tx.registration.updateMany({
-      where: { id: registrationId, status: { not: "REJECTED" } },
+  const outcome = await prisma.$transaction(async (tx) => {
+    // Optimistic lock prevents duplicate notifications/emails when two admins race.
+    const { count } = await tx.registration.updateMany({
+      where: {
+        id: registrationId,
+        status: registration.status,
+        reviewedAt: registration.reviewedAt,
+      },
       data: {
-        status: "REJECTED",
+        status: decision,
         reviewedAt: new Date(),
         reviewedById: admin.id,
       },
     });
-    if (changed.count === 0) return null;
+    if (count === 0) {
+      const latest = await tx.registration.findUnique({
+        where: { id: registrationId },
+        select: { status: true },
+      });
+      return { conflicted: true as const, currentStatus: latest?.status ?? null };
+    }
 
-    // Revoke any project mentor attachments
-    if (registration.role === "MENTOR" && affectedProjects.length > 0) {
+    if (!approved && registration.role === "MENTOR" && affectedProjects.length > 0) {
       await tx.projectMentor.updateMany({
         where: { userId: registration.userId },
         data: { userId: null },
       });
     }
 
-    return queueEmail(tx, {
-      toEmail: registration.user.email,
-      toUserId: registration.user.id,
-      category: "registration-status",
-      subject,
-      text: `Hi ${registration.user.name},\n\n${body}\n\n${url}\n`,
-      html: `<p>Hi ${escapeHtml(registration.user.name)},</p><p>${escapeHtml(body)}</p><p><a href="${url}">Open your dashboard</a></p>`,
+    const rendered = await renderTemplateEmail(tx, templateKey, {
+      firstName: firstNameOf(registration.user.name),
+      role: roleName,
+      siteUrl: webUrl,
+      dashboardUrl: `${webUrl}/dashboard`,
     });
+
+    const notified = await notifyAndQueueEmail(tx, {
+      userId: registration.user.id,
+      category: "registration-status",
+      title: subject,
+      body,
+      href: "/dashboard",
+      dedupeKey: registrationDecisionDedupeKey(
+        registrationId,
+        decision,
+        registration.reviewedAt,
+      ),
+      recipientBanned: !isEligibleNotificationRecipient(registration.user),
+      email: rendered
+        ? {
+            toEmail: registration.user.email,
+            subject: rendered.subject,
+            text: rendered.text,
+            html: rendered.html,
+            templateKey: rendered.key,
+            kind: rendered.kind,
+          }
+        : null,
+    });
+    return { conflicted: false as const, emailId: notified.emailId };
   });
 
-  if (!emailId) return;
-  deliverAfterResponse([emailId]);
+  if (outcome.conflicted) {
+    revalidatePath("/queues/projects");
+    revalidatePath("/queues/mentors");
+    revalidatePath(`/users/${registration.userId}`);
+    if (outcome.currentStatus === decision) {
+      return { ok: true, status: decision };
+    }
+    return {
+      ok: false,
+      error: outcome.currentStatus
+        ? `Someone reviewed this registration meanwhile (currently ${outcome.currentStatus}).`
+        : "Registration not found.",
+      currentStatus: outcome.currentStatus,
+    };
+  }
 
-  // If mentor, trigger revocation of access and rescore
+  deliverAfterResponse([outcome.emailId]);
+
   if (registration.role === "MENTOR") {
+    const mentorProjects = approved
+      ? await prisma.projectMentor.findMany({
+          where: { userId: registration.userId },
+          select: { projectId: true },
+        })
+      : affectedProjects;
+
     await enqueueJobs([
       { kind: "USER_RESCORE", payload: { userId: registration.userId } },
-      ...affectedProjects.map((row) => ({ kind: "MENTOR_ACCESS" as const, payload: { projectId: row.projectId } })),
+      ...mentorProjects.map((row) => ({ kind: "MENTOR_ACCESS" as const, payload: { projectId: row.projectId } })),
     ]);
   }
 
   await writeAuditLog({
     actorId: admin.id,
-    action: "REJECT_REGISTRATION",
+    action: approved ? "APPROVE_REGISTRATION" : "REJECT_REGISTRATION",
     entity: "Registration",
     entityId: registrationId,
     before: { status: registration.status },
-    after: { status: "REJECTED", role: registration.role },
+    after: { status: decision, role: registration.role },
   });
 
   revalidatePath("/queues/projects");
   revalidatePath("/queues/mentors");
   revalidatePath(`/users/${registration.userId}`);
+  return { ok: true, status: decision };
+}
+
+export async function approveRegistration(
+  registrationId: string,
+): Promise<RegistrationReviewActionResult> {
+  return reviewRegistrationDecision(registrationId, "APPROVED");
+}
+
+export async function rejectRegistration(
+  registrationId: string,
+): Promise<RegistrationReviewActionResult> {
+  return reviewRegistrationDecision(registrationId, "REJECTED");
 }

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { signOutAction } from "@/app/(auth)/actions";
 import { Icon, type IconName } from "@/components/landing/icon";
 import { ThemeToggle } from "@/components/landing/theme-toggle";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import type { AppNavData } from "@/lib/app-nav";
 import { BrandLogo } from "@/components/site/brand-logo";
 
@@ -84,6 +85,13 @@ function groupsFor(nav: AppNavData): Group[] {
     items: [
       { href: "/projects", label: "Projects", icon: "repo", exact: true },
       { href: "/leaderboard", label: "Leaderboard", icon: "trophy" },
+      { href: "/announcements", label: "Announcements", icon: "megaphone" },
+      {
+        href: "/notifications",
+        label: "Notifications",
+        icon: "bell",
+        badge: nav.unreadNotificationCount,
+      },
     ],
   });
   return groups;
@@ -129,14 +137,19 @@ export function AppSidebar({ nav }: { nav: AppNavData }) {
             {nav.seasonName}
           </span>
         )}
-        <button
-          type="button"
-          className="app-menu-btn"
-          aria-expanded={open}
-          aria-controls="app-nav"
-          aria-label={open ? "Close menu" : "Open menu"}
-          onClick={() => setOpen((value) => !value)}
-        >
+        <div className="ml-auto flex items-center gap-1.5">
+          <NotificationBell
+            initialUnreadCount={nav.unreadNotificationCount}
+            placement="sidebar"
+          />
+          <button
+            type="button"
+            className="app-menu-btn"
+            aria-expanded={open}
+            aria-controls="app-nav"
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => setOpen((value) => !value)}
+          >
           <svg
             width="18"
             height="18"
@@ -154,6 +167,7 @@ export function AppSidebar({ nav }: { nav: AppNavData }) {
             )}
           </svg>
         </button>
+        </div>
       </div>
 
       <div className="app-side-body" id="app-nav">

@@ -1,16 +1,26 @@
 import "server-only";
 import { prisma, Prisma, type RegistrationStatus } from "@repo/db";
+import {
+  isEligibleNotificationRecipient,
+  notifyAndQueueEmail,
+  registrationDecisionDedupeKey,
+} from "@repo/db/notifications";
+import { resolveAppBaseUrl } from "@repo/db/unsubscribe";
 import { enqueueJobs, projectStaffIds } from "@repo/scoring/server";
-import { deliverAfterResponse, firstNameOf, queueEmail } from "./email";
+import { deliverAfterResponse, firstNameOf, renderTemplateEmail } from "./email";
 import { flagSchema, mentorLoginSchema, type FlagFormState, type MentorState } from "./mentoring";
 import type { Actor, Failure, Result } from "./project-service";
 
 // Mentor management (F-05) and flags (F-12). Like project-service.ts, every function checks who
 // is acting and returns a result with an HTTP status the API passes through.
 
-const fail = (status: Failure["status"], message: string): Failure => ({ ok: false, status, message });
+const fail = (
+  status: Failure["status"],
+  message: string,
+  extra?: Partial<Failure>,
+): Failure => ({ ok: false, status, message, ...extra });
 
-const siteUrl = () => process.env.BETTER_AUTH_URL ?? "https://mergio.in";
+const siteUrl = () => resolveAppBaseUrl() ?? "https://mergio.in";
 /** Where to send someone invited as a mentor: sign-up with the mentor role picked. */
 export const mentorInviteUrl = () => `${siteUrl()}/register?role=mentor`;
 
@@ -130,6 +140,12 @@ export async function removeMentor(actor: Actor, projectId: string, mentorId: st
 // Organizer review of mentor and maintainer registrations (/admin/mentors)
 // ---------------------------------------------------------------------------
 
+/**
+ * Organizer decision for a mentor or maintainer registration.
+ * Uses optimistic locking (`status` + `reviewedAt`) and a transition-versioned dedupeKey
+ * inside one transaction so re-reviews succeed without duplicates and concurrent opposing
+ * decisions return a 409 conflict carrying the committed status.
+ */
 export async function reviewParticipant(
   admin: Actor,
   registrationId: string,
@@ -141,34 +157,90 @@ export async function reviewParticipant(
   }
   const registration = await prisma.registration.findUnique({
     where: { id: registrationId },
-    include: { user: { select: { id: true, name: true, email: true } } },
+    include: { user: { select: { id: true, name: true, email: true, bannedAt: true } } },
   });
   if (!registration || registration.role === "CONTRIBUTOR") return fail(404, "Registration not found.");
   if (registration.status === decision) return { ok: true, status: decision };
 
   const roleName = registration.role === "MENTOR" ? "mentor" : "maintainer";
-  const emailId = await prisma.$transaction(async (tx) => {
-    await tx.registration.update({
-      where: { id: registration.id },
+  const dedupeKey = registrationDecisionDedupeKey(
+    registration.id,
+    decision,
+    registration.reviewedAt,
+  );
+  const outcome = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.registration.updateMany({
+      where: {
+        id: registration.id,
+        status: registration.status,
+        reviewedAt: registration.reviewedAt,
+      },
       data: { status: decision, reviewedAt: new Date(), reviewedById: admin.id },
     });
-    const key =
+    if (count === 0) {
+      const latest = await tx.registration.findUnique({
+        where: { id: registration.id },
+        select: { status: true },
+      });
+      return { conflicted: true as const, currentStatus: latest?.status ?? null };
+    }
+
+    const approved = decision === "APPROVED";
+    const subject = approved
+      ? `You're approved as a Mergio ${roleName}`
+      : `Your Mergio ${roleName} registration`;
+    const body = approved
+      ? `You're approved as a ${roleName} for Mergio. ${
+          registration.role === "MENTOR"
+            ? "Once a project admin adds you to their project, its review queue appears on your dashboard."
+            : "You can submit your project from your dashboard."
+        }`
+      : `Thanks for registering as a ${roleName} for Mergio. The team couldn't approve it this time. You can still take part as a contributor.`;
+    const templateKey =
       decision === "REJECTED"
         ? "registration.rejected"
         : registration.role === "MENTOR"
           ? "registration.mentor_approved"
           : "registration.maintainer_approved";
-    return queueEmail(tx, key, {
-      toEmail: registration.user.email,
-      toUserId: registration.user.id,
-      vars: {
-        firstName: firstNameOf(registration.user.name),
-        role: roleName,
-        dashboardUrl: `${siteUrl()}/dashboard`,
-      },
+    const rendered = await renderTemplateEmail(tx, templateKey, {
+      firstName: firstNameOf(registration.user.name),
+      role: roleName,
+      siteUrl: siteUrl(),
+      dashboardUrl: `${siteUrl()}/dashboard`,
     });
+    const notified = await notifyAndQueueEmail(tx, {
+      userId: registration.user.id,
+      category: "registration-status",
+      title: subject,
+      body,
+      href: "/dashboard",
+      dedupeKey,
+      recipientBanned: !isEligibleNotificationRecipient(registration.user),
+      email: rendered
+        ? {
+            toEmail: registration.user.email,
+            subject: rendered.subject,
+            text: rendered.text,
+            html: rendered.html,
+            templateKey: rendered.key,
+            kind: rendered.kind,
+          }
+        : null,
+    });
+    return { conflicted: false as const, emailId: notified.emailId };
   });
-  deliverAfterResponse([emailId]);
+  if (outcome.conflicted) {
+    if (outcome.currentStatus === decision) return { ok: true, status: decision };
+    if (!outcome.currentStatus) return fail(404, "Registration not found.");
+    return fail(
+      409,
+      `Someone reviewed this registration meanwhile (currently ${outcome.currentStatus}). Reload and try again.`,
+      { currentStatus: outcome.currentStatus },
+    );
+  }
+
+  // Fast-path send runs only after the registration + EmailOutbox commit succeeds.
+  deliverAfterResponse([outcome.emailId]);
 
   if (registration.role === "MENTOR") {
     const projects = await prisma.projectMentor.findMany({

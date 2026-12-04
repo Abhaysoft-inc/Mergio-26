@@ -4,7 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./announcements": "./src/announcements.ts",
+    "./email": "./src/email.ts",
+    "./notification-categories": "./src/notification-categories.ts",
+    "./notifications": "./src/notifications.ts",
+    "./project-follows": "./src/project-follows.ts",
+    "./unsubscribe": "./src/unsubscribe.ts"
   },
   "scripts": {
     "db:generate": "prisma generate",
@@ -12,6 +18,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
@@ -23,6 +30,7 @@
     "@types/node": "26.6.3",
     "dotenv": "18.0.8",
     "prisma": "7.10.1",
+    "tsx": "4.23.15",
     "typescript": "7.0.2"
   }
 }

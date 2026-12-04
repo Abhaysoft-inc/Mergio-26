@@ -1,12 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { accountLink, links, navItems, type Viewer } from "@/lib/content";
 import { Icon } from "./icon";
 import { ThemeToggle } from "./theme-toggle";
 import { BrandLogo } from "@/components/site/brand-logo";
 
-export function SiteHeader({ viewer }: { viewer: Viewer }) {
+export function SiteHeader({
+  viewer,
+  unreadCount = null,
+}: {
+  viewer: Viewer;
+  unreadCount?: number | null;
+}) {
   const account = accountLink(viewer);
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -60,8 +67,12 @@ export function SiteHeader({ viewer }: { viewer: Viewer }) {
           ))}
           <a href={links.projects}>Projects</a>
           <a href={links.leaderboard}>Leaderboard</a>
+          <a href={links.announcements}>Announcements</a>
         </nav>
         <span className="sep" aria-hidden="true" />
+        {typeof unreadCount === "number" && (
+          <NotificationBell initialUnreadCount={unreadCount} />
+        )}
         <ThemeToggle />
         <a className="nav-cta" href={account.href}>
           <Icon name={account.icon} size={15} />
@@ -104,6 +115,9 @@ export function SiteHeader({ viewer }: { viewer: Viewer }) {
         </a>
         <a href={links.leaderboard} onClick={closeMenu}>
           Leaderboard
+        </a>
+        <a href={links.announcements} onClick={closeMenu}>
+          Announcements
         </a>
         <a href="#maintainers" onClick={closeMenu}>
           Submit a project
