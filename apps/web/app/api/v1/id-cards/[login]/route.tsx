@@ -1,8 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- rendered to PNG by ImageResponse (Satori), where next/image does not apply */
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { Role } from "@repo/db";
 import { ImageResponse } from "next/og";
+import { avatarUrl, barcode, cardAssets, cardHeaders, initials, mountains } from "@/lib/card-assets";
 import { getIdCard, type IdCard } from "@/lib/id-card";
 
 // GET /api/v1/id-cards/{login}: the participant's Mergio ID card as a PNG. Public, like the
@@ -13,26 +12,6 @@ import { getIdCard, type IdCard } from "@/lib/id-card";
 //   ?download=1   makes browsers save the file
 
 type RouteContext = { params: Promise<{ login: string }> };
-
-const asset = (name: string) => readFile(join(process.cwd(), "assets/id-card", name));
-const dataUrl = (bytes: Buffer) => `data:image/png;base64,${bytes.toString("base64")}`;
-
-// Loaded once per server instance.
-const assets = Promise.all([
-  asset("Geist-Medium.ttf"),
-  asset("Geist-Bold.ttf"),
-  asset("Geist-Black.ttf"),
-  asset("mascot.png"),
-  asset("gdg-white.png"),
-]).then(([medium, bold, black, mascot, gdg]) => ({
-  fonts: [
-    { name: "Geist", data: medium, weight: 500 as const, style: "normal" as const },
-    { name: "Geist", data: bold, weight: 700 as const, style: "normal" as const },
-    { name: "Geist", data: black, weight: 900 as const, style: "normal" as const },
-  ],
-  mascot: dataUrl(mascot),
-  gdg: dataUrl(gdg),
-}));
 
 const CARD_W = 800;
 const CARD_H = 1240;
@@ -53,41 +32,16 @@ const STATEMENT: Record<Role, [string, string]> = {
   MENTOR: ["Helping students land their", "first open-source pull requests"],
 };
 
-// Two mountain ridges and a snowy ground line along the bottom of the top strip.
-const MOUNTAINS = `data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="130" viewBox="0 0 800 130">
-    <path d="M0 130V72L80 30L150 66L240 8L330 74L420 26L500 78L600 14L690 64L760 36L800 52V130Z" fill="#2C5397"/>
-    <path d="M240 8L262 24L250 22L240 30L228 21L218 24Z M600 14L622 30L608 28L600 36L590 27L578 30Z M80 30L98 44L86 42L80 48L72 42L62 45Z" fill="#E8F1FE" opacity="0.9"/>
-    <path d="M0 130V98L110 64L210 104L330 60L440 102L570 58L690 104L800 76V130Z" fill="#3A6AB8"/>
-    <path d="M0 130V116C140 96 260 122 400 110C540 98 660 120 800 104V130Z" fill="#FFFFFF"/>
-  </svg>`,
-)}`;
+const MOUNTAINS = mountains("#2C5397", "#3A6AB8", "#FFFFFF");
 
 const SNOW: [number, number, number][] = [
   [60, 120, 3], [150, 60, 2], [700, 120, 3], [740, 210, 2], [520, 70, 2], [300, 40, 2], [620, 260, 2], [90, 250, 2], [420, 300, 2],
 ];
 
-/** GitHub avatars accept a size; ask for one sharp enough for the card. */
-function avatarUrl(image: string) {
-  try {
-    const url = new URL(image);
-    if (url.hostname.endsWith("githubusercontent.com")) url.searchParams.set("s", "400");
-    return url.toString();
-  } catch {
-    return null;
-  }
-}
-
-// Bar widths for the decorative barcode, derived from the ID and login.
-function bars(seed: string) {
-  return Array.from({ length: 30 }, (_, i) => 2 + ((seed.charCodeAt(i % seed.length) * (i + 7)) % 5));
-}
-
 function Card({ card, mascot, gdg, k }: { card: IdCard; mascot: string; gdg: string; k: number }) {
   const px = (n: number) => Math.round(n * k * 100) / 100;
   const theme = THEME[card.primaryRole];
-  const avatar = card.image ? avatarUrl(card.image) : null;
-  const initials = card.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+  const avatar = avatarUrl(card.image);
   const nameSize = card.name.length > 24 ? 44 : card.name.length > 16 ? 52 : 60;
 
   const tile = (label: string, value: string, wide = false) => (
@@ -187,7 +141,7 @@ function Card({ card, mascot, gdg, k }: { card: IdCard; mascot: string; gdg: str
             {avatar ? (
               <img src={avatar} width={px(222)} height={px(222)} style={{ borderRadius: 999 }} alt="" />
             ) : (
-              <div style={{ fontSize: px(84), fontWeight: 900, color: theme.accent }}>{initials}</div>
+              <div style={{ fontSize: px(84), fontWeight: 900, color: theme.accent }}>{initials(card.name)}</div>
             )}
           </div>
         </div>
@@ -245,7 +199,7 @@ function Card({ card, mascot, gdg, k }: { card: IdCard; mascot: string; gdg: str
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: px(4), marginLeft: "auto", height: px(70), padding: `0 ${px(14)}px`, backgroundColor: "#FFFFFF", borderRadius: px(10) }}>
-          {bars(card.number + card.login).map((w, i) => (
+          {barcode(card.number + card.login).map((w, i) => (
             <div key={i} style={{ width: px(w), height: px(52), backgroundColor: INK }} />
           ))}
         </div>
@@ -259,14 +213,9 @@ export async function GET(request: Request, { params }: RouteContext) {
   const card = await getIdCard(login);
   if (!card) return new Response("No Mergio ID card for this login.", { status: 404 });
 
-  const { fonts, mascot, gdg } = await assets;
+  const { fonts, mascot, gdg } = await cardAssets;
   const query = new URL(request.url).searchParams;
-  const headers: Record<string, string> = {
-    "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
-  };
-  if (query.get("download") === "1") {
-    headers["Content-Disposition"] = `attachment; filename="mergio-id-${card.login}.png"`;
-  }
+  const headers = cardHeaders(request, `mergio-id-${card.login}.png`);
 
   if (query.get("variant") === "og") {
     const k = 560 / CARD_H;

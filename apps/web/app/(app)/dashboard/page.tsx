@@ -10,6 +10,7 @@ import {
 } from "@/components/app/ui";
 import { IdCardPanel } from "@/components/dashboard/id-card-panel";
 import { IssueRow } from "@/components/dashboard/issue-row";
+import { TeamCardPanel } from "@/components/dashboard/team-card-panel";
 import { PrItem } from "@/components/dashboard/pr-item";
 import { Icon } from "@/components/landing/icon";
 import { FollowProjectButton } from "@/components/projects/follow-project-button";
@@ -89,21 +90,24 @@ export default async function DashboardPage() {
 
   if (registrations.length === 0) {
     return (
-      <section className="panel panel-featured mx-auto mt-6 max-w-2xl px-8 py-14 text-center sm:px-14">
-        <span className="mx-auto mb-7 grid size-16 place-items-center rounded-full border border-(color:--panel-border-strong) bg-(color:--ice-soft) text-(color:--ice) shadow-[0_0_32px_-6px_var(--ice-glow)]">
-          <Icon name="flake" size={28} />
-        </span>
-        <h1 className="bg-linear-to-b from-white from-35% to-[#BFE1FF] bg-clip-text pb-1 text-4xl leading-tight font-semibold tracking-tight text-balance text-transparent sm:text-5xl light:from-[#0E1726] light:to-[#1F5FB8]">
-          Hey, {firstName}
-        </h1>
-        <p className="mx-auto mt-4 max-w-md text-lg text-(color:--muted)">
-          You haven&apos;t registered yet. Pick how you want to take part. It
-          takes a minute.
-        </p>
-        <Link className="btn btn-primary mt-9" href="/register">
-          Register now
-        </Link>
-      </section>
+      <>
+        <TeamCardPanel login={user.githubLogin ?? null} />
+        <section className="panel panel-featured mx-auto mt-6 max-w-2xl px-8 py-14 text-center sm:px-14">
+          <span className="mx-auto mb-7 grid size-16 place-items-center rounded-full border border-(color:--panel-border-strong) bg-(color:--ice-soft) text-(color:--ice) shadow-[0_0_32px_-6px_var(--ice-glow)]">
+            <Icon name="flake" size={28} />
+          </span>
+          <h1 className="bg-linear-to-b from-white from-35% to-[#BFE1FF] bg-clip-text pb-1 text-4xl leading-tight font-semibold tracking-tight text-balance text-transparent sm:text-5xl light:from-[#0E1726] light:to-[#1F5FB8]">
+            Hey, {firstName}
+          </h1>
+          <p className="mx-auto mt-4 max-w-md text-lg text-(color:--muted)">
+            You haven&apos;t registered yet. Pick how you want to take part. It
+            takes a minute.
+          </p>
+          <Link className="btn btn-primary mt-9" href="/register">
+            Register now
+          </Link>
+        </section>
+      </>
     );
   }
 
@@ -147,6 +151,7 @@ export default async function DashboardPage() {
       {season && <SeasonWindow season={season} />}
 
       <IdCardPanel login={user.githubLogin ?? null} />
+      <TeamCardPanel login={user.githubLogin ?? null} />
 
       {topAnnouncements.length > 0 && (
         <Section
