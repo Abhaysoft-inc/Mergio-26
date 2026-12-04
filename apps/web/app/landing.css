@@ -107,7 +107,7 @@ header.scrolled .pnav { background: rgba(16, 19, 26, .86); box-shadow: 0 14px 44
 .brand-mark { width: 26px; height: 26px; border-radius: 50%; background: var(--ice-soft); border: 1px solid rgba(140, 203, 255, .3); display: grid; place-items: center; color: var(--ice); }
 .sep { width: 1px; height: 18px; background: var(--border-strong); flex: none; }
 .nav-links { display: flex; align-items: center; gap: 6px; padding: 0 6px; }
-.nav-links a { font-size: 14px; font-weight: 500; color: var(--muted); padding: 8px 18px; border-radius: 999px; transition: color .15s, background .15s; }
+.nav-links a { white-space: nowrap; font-size: 14px; font-weight: 500; color: var(--muted); padding: 8px 18px; border-radius: 999px; transition: color .15s, background .15s; }
 .nav-links a:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
 .nav-links a.active { color: var(--text); background: rgba(255, 255, 255, .08); }
 .nav-cta { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 20px; border-radius: 999px; background: #FFFFFF; color: #0B0D12; font-weight: 600; font-size: 14px; margin-left: 4px; white-space: nowrap; }
@@ -643,6 +643,9 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 [data-theme="light"] { --scene-far: #CAD7E5; --scene-near: #F8FBFE; --scene-base: #EEF4FA; --scene-pine: #56718F; --scene-pine-far: #839CB6;
   --scene-snow: #FFFFFF; --scene-snow-o: .9; --scene-cap-o: .95; --scene-rim: #B9CBE0; --scene-rim-o: .9; }
 
+/* Eight links: tighten them before the nav folds into the menu at 960px. */
+@media (max-width: 1240px) { .nav-links { gap: 2px; padding: 0 2px; } .nav-links a { padding: 8px 11px; font-size: 13.5px; } }
+
 @media (max-width: 960px) {
   .hero-tree { width: 200px; height: 333px; bottom: 207px; opacity: .7; }
   .hero-tree.small { display: none; }
@@ -844,6 +847,14 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .field .opt { font-weight: 400; color: var(--dim); font-size: 13px; margin-left: 4px; }
 .field input, .field select { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font: 400 16px var(--sans); }
 .field input:focus-visible, .field select:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
+/* Our own chevron instead of the browser's, which sits against the right edge with no room. */
+.field select { appearance: none; -webkit-appearance: none; padding-right: 42px; cursor: pointer; text-overflow: ellipsis; color-scheme: dark;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23A1A1AA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px; transition: border-color .15s; }
+.field select:hover { border-color: var(--panel-border-strong, var(--border-strong)); }
+.field select option { background: var(--surface-2); color: var(--text); }
+[data-theme="light"] .field select { color-scheme: light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23465366' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 .field textarea { width: 100%; min-height: 88px; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font: 400 16px/1.5 var(--sans); resize: vertical; }
 .field textarea:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
 .field [aria-invalid="true"] { border-color: #E5484D; }

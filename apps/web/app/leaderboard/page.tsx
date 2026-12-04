@@ -6,6 +6,7 @@ import { LeaderboardScreen } from "@/components/leaderboard/leaderboard-screen";
 import { getSession } from "@/lib/dal";
 import { leaderboardSeason, MAX_PAGE, parseFilters, resolveBoard } from "@/lib/leaderboard";
 import { liveProject } from "@/lib/projects-server";
+import { EmptyState } from "@/components/app/ui";
 
 export const metadata: Metadata = {
   title: "Leaderboard — Mergio",
@@ -64,7 +65,13 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             </li>
           ))}
         </ul>
-        {projects.length === 0 && <p className="mt-6 text-(color:--muted)">No live projects yet.</p>}
+        {projects.length === 0 && (
+          <div className="panel mt-6">
+            <EmptyState animal="bear" title="No projects yet">
+              Project leaderboards appear once projects go live.
+            </EmptyState>
+          </div>
+        )}
       </div>
     );
   }

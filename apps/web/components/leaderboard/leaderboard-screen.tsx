@@ -13,6 +13,7 @@ import {
   type ResolvedBoard,
 } from "@/lib/leaderboard";
 import type { BoardRow, LeaderboardSeason } from "@repo/scoring/server";
+import { EmptyState } from "@/components/app/ui";
 
 // One leaderboard page: tabs, the freeze banner, search and filters, "jump to me", the table and
 // paging. Used by /leaderboard and /leaderboard/colleges/[slug].
@@ -245,11 +246,14 @@ export async function LeaderboardScreen({
             </tbody>
           </table>
         ) : (
-          <p className="m-0 p-8 text-(color:--muted)">
+          <EmptyState
+            animal="penguin"
+            title={hasFilters(filters) ? "Nobody matches these filters" : "No one is ranked yet"}
+          >
             {hasFilters(filters)
-              ? "Nobody on this board matches these filters."
-              : "No one is ranked yet. The board fills up as merged pull requests are scored."}
-          </p>
+              ? "Try another college, state or year."
+              : "The board fills up as merged pull requests are scored."}
+          </EmptyState>
         )}
       </section>
 

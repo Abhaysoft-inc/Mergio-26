@@ -1,0 +1,119 @@
+/* Signed-in app shell (components/app): a sticky sidebar beside a top-aligned content column,
+   over the same winter sky as the auth pages (.auth-page provides the sky gradient). */
+.app-page { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-items: start; overflow: clip; }
+.app-page > .aurora { opacity: .4; }
+
+/* Dark mode: near-black instead of midnight blue. Ice blue stays as the accent (icons, labels,
+   active states), not the surface colour. Light mode keeps the day sky. */
+:root:not([data-theme="light"]) .app-page {
+  --bg: #050506;
+  --panel-bg: linear-gradient(180deg, rgba(20, 20, 23, .92), rgba(13, 13, 15, .95));
+  --panel-border: rgba(255, 255, 255, .075);
+  --panel-border-strong: rgba(255, 255, 255, .14);
+  --panel-highlight: rgba(255, 255, 255, .04);
+  --panel-shadow: 0 20px 40px -28px rgba(0, 0, 0, .95);
+  --panel-glow: rgba(255, 255, 255, .03);
+  --ice-faint: rgba(255, 255, 255, .035);
+  --ice-soft: rgba(255, 255, 255, .07);
+  --surface-2: #17171a;
+  --border-strong: rgba(255, 255, 255, .13);
+}
+:root:not([data-theme="light"]) .app-page::before { background: radial-gradient(60% 30% at 50% 0%, rgba(255, 255, 255, .035), transparent 70%), linear-gradient(180deg, #08080a, #050506 600px); }
+:root:not([data-theme="light"]) .app-page > .aurora { opacity: .12; }
+:root:not([data-theme="light"]) .app-page .stars { opacity: .55; }
+
+.app-side { position: sticky; top: 0; z-index: 20; height: 100svh; display: flex; flex-direction: column; gap: 18px; padding: 18px 12px 14px;
+  border-right: 1px solid var(--panel-border); background: rgba(10, 10, 12, .82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+[data-theme="light"] .app-side { background: rgba(255, 255, 255, .72); }
+.app-side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
+.app-side-top .brand { padding-right: 8px; }
+.app-side-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; overflow-y: auto; }
+.app-menu-btn { display: none; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); cursor: pointer; place-items: center; }
+
+.app-nav-link { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 500; transition: background-color .15s, color .15s; }
+.app-nav-link > svg { flex: none; opacity: .85; }
+.app-nav-link:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
+.app-nav-link.is-active { color: var(--text); background: rgba(255, 255, 255, .08); box-shadow: inset 2px 0 0 var(--ice); }
+[data-theme="light"] .app-nav-link:hover { background: rgba(14, 23, 38, .05); }
+[data-theme="light"] .app-nav-link.is-active { background: rgba(var(--ice-rgb), .1); }
+.app-nav-link.is-active > svg { color: var(--ice); opacity: 1; }
+
+.app-side-user { display: flex; align-items: center; gap: 6px; padding-top: 12px; border-top: 1px solid var(--panel-border); }
+.app-icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-strong); background: rgba(255, 255, 255, .04); color: var(--text); cursor: pointer; display: inline-grid; place-items: center; transition: background .2s; }
+.app-icon-btn:hover { background: rgba(229, 72, 77, .14); color: #E5484D; }
+
+/* Centred in the space beside the sidebar. */
+.app-main { width: 100%; max-width: 1100px; min-width: 0; justify-self: center; padding: 36px 40px 96px; }
+
+/* /projects cards (also on the signed-out page, so not scoped to .app-page) */
+.project-card { display: flex; height: 100%; flex-direction: column; gap: 16px; padding: 22px 22px 18px; transition: border-color .2s, transform .2s, box-shadow .2s; }
+.project-card:hover { border-color: var(--panel-border-strong); transform: translateY(-2px); box-shadow: 0 24px 48px -30px rgba(0, 0, 0, .9); }
+.project-card:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .project-card, .project-card:hover { transform: none; } }
+
+/* building blocks (components/app/ui.tsx) */
+.app-section { overflow: hidden; }
+.app-list > li { border-top: 1px solid var(--panel-border); }
+.app-section .app-list > li { padding: 14px 24px; }
+.app-section .app-list > li:first-child { border-top: 0; }
+.app-list > li.app-row-link { padding: 0; }
+.app-row-link > a, .app-row-link > div { display: block; padding: 14px 24px; transition: background-color .15s; }
+.app-row-link > a:hover { background: rgba(255, 255, 255, .035); }
+.app-stat { display: flex; flex-direction: column; padding: 20px 22px; }
+.app-stat-gold { border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--gold) 14%, transparent), transparent 70%), var(--panel-bg); }
+.app-stat-ice { border-color: rgba(var(--ice-rgb), .3); background: radial-gradient(90% 80% at 100% 0%, rgba(var(--ice-rgb), .07), transparent 70%), var(--panel-bg); }
+
+@media (max-width: 960px) {
+  .app-page { grid-template-columns: minmax(0, 1fr); }
+  /* No backdrop-filter here: it would make the fixed drawer position against this bar, not the screen. */
+  .app-side { position: sticky; top: 0; height: auto; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--panel-border);
+    -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10, 10, 12, .96); }
+  [data-theme="light"] .app-side { background: rgba(247, 250, 254, .96); }
+  .app-menu-btn { display: inline-grid; }
+  .app-side-body { display: none; }
+  .app-side[data-open] .app-side-body { display: flex; position: fixed; inset: 59px 0 0; z-index: 30; padding: 18px 14px; overflow-y: auto;
+    background: #0A0A0C; }
+  [data-theme="light"] .app-side[data-open] .app-side-body { background: #F7FAFE; }
+  .app-main { padding: 24px 16px 72px; }
+}
+@media (max-width: 640px) {
+  .app-section .app-list > li, .app-row-link > a, .app-row-link > div { padding-left: 18px; padding-right: 18px; }
+  .app-stat { padding: 16px; }
+  .app-stat p:nth-child(2) { font-size: 24px; }
+}
+
+/* Sleepy animals in empty states (components/app/sleepy-animals.tsx). */
+.sleepy { display: block; overflow: visible;
+  --s-fur: #EEF3FA; --s-fur-light: #FFFFFF; --s-shade: #D5DEEA; --s-line: #8E9DB3; --s-pad: #C2CDDC;
+  --s-ink: #252D3A; --s-blush: rgba(255, 140, 160, .45); --s-dark: #2C3646; --s-dark-line: rgba(255, 255, 255, .28);
+  --s-beak: #F5A524; --s-scarf: var(--ice); --s-snow: #CBD5E3; --s-snow-line: rgba(255, 255, 255, .7); --s-shadow: rgba(0, 0, 0, .55); }
+[data-theme="light"] .sleepy { --s-line: #9AA8BC; --s-snow: #FFFFFF; --s-snow-line: #E6EDF6; --s-shadow: rgba(30, 50, 80, .12); --s-dark-line: rgba(0, 0, 0, .25); }
+.sleepy .sl-fur { fill: var(--s-fur); stroke: var(--s-line); stroke-width: 1.5; stroke-linejoin: round; }
+.sleepy .sl-fur-light { fill: var(--s-fur-light); }
+.sleepy .sl-shade { fill: var(--s-shade); }
+.sleepy .sl-line { stroke: var(--s-line); stroke-width: 1.5; stroke-linejoin: round; }
+.sleepy .sl-pad { fill: var(--s-pad); }
+.sleepy .sl-ink { fill: var(--s-ink); }
+.sleepy .sl-ink-line { stroke: var(--s-ink); }
+.sleepy .sl-blush { fill: var(--s-blush); }
+.sleepy .sl-dark { fill: var(--s-dark); stroke: var(--s-dark-line); stroke-width: 1.5; }
+.sleepy .sl-dark-stroke { stroke: var(--s-dark); }
+.sleepy .sl-line-stroke { stroke: var(--s-line); }
+.sleepy .sl-fur-line-fill { stroke: var(--s-fur); }
+.sleepy .sl-beak { fill: var(--s-beak); }
+.sleepy .sl-scarf { fill: var(--s-scarf); }
+.sleepy .sl-scarf-stripe { stroke: rgba(255, 255, 255, .55); }
+.sleepy .sl-snow { fill: var(--s-snow); }
+.sleepy .sl-snow-shine { fill: none; stroke: var(--s-snow-line); stroke-width: 2; stroke-linecap: round; }
+.sleepy .sl-shadow { fill: var(--s-shadow); filter: blur(3px); }
+.sleepy .sl-zzz text { fill: var(--ice); font-family: var(--mono); font-weight: 700; opacity: 0; transform-box: fill-box; transform-origin: center;
+  animation: s-zzz 3.6s ease-in-out infinite; }
+.sleepy .sl-zzz text:nth-child(2) { animation-delay: 1.2s; }
+.sleepy .sl-zzz text:nth-child(3) { animation-delay: 2.4s; }
+.sleepy .sl-breathe { transform-box: fill-box; transform-origin: 50% 100%; animation: s-breathe 4.2s ease-in-out infinite; }
+@keyframes s-zzz { 0% { opacity: 0; transform: translate(-4px, 6px) scale(.7); } 30% { opacity: .95; } 100% { opacity: 0; transform: translate(8px, -12px) scale(1.1); } }
+@keyframes s-breathe { 50% { transform: scale(1.012, 1.03); } }
+@media (prefers-reduced-motion: reduce) {
+  .sleepy .sl-breathe { animation: none; }
+  .sleepy .sl-zzz text { animation: none; opacity: .8; }
+}

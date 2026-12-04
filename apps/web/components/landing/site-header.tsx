@@ -59,6 +59,7 @@ export function SiteHeader({ viewer }: { viewer: Viewer }) {
               {label}
             </a>
           ))}
+          <a href={links.projects}>Projects</a>
           <a href={links.leaderboard}>Leaderboard</a>
         </nav>
         <span className="sep" aria-hidden="true" />
@@ -99,6 +100,9 @@ export function SiteHeader({ viewer }: { viewer: Viewer }) {
             {label}
           </a>
         ))}
+        <a href={links.projects} onClick={closeMenu}>
+          Projects
+        </a>
         <a href={links.leaderboard} onClick={closeMenu}>
           Leaderboard
         </a>

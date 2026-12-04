@@ -6,6 +6,7 @@ export const links = {
   register: "/register",
   // Asks people to register as a maintainer first if they haven't.
   submitProject: "/projects/new",
+  projects: "/projects",
   leaderboard: "/leaderboard",
   mentor: "/register?role=mentor",
   maintainerGuide: "#",
@@ -313,6 +314,7 @@ export const footerColumns = [
     title: "Program",
     links: [
       ...navItems.map(({ id, label }) => ({ label, href: `#${id}` })),
+      { label: "Projects", href: links.projects },
       { label: "Leaderboard", href: links.leaderboard },
     ],
   },
