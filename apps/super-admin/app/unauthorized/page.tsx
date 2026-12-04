@@ -1,4 +1,5 @@
-import { Lock, ArrowLeft } from "lucide-react";
+import { Lock, ArrowLeft, LogOut } from "lucide-react";
+import { signOutAction } from "@/app/auth-actions";
 
 export const metadata = { title: "Access Restricted" };
 
@@ -35,6 +36,11 @@ export default function UnauthorizedPage() {
           >
             <ArrowLeft className="h-4 w-4" /> Return to Mergio Portal
           </a>
+          <form action={signOutAction}>
+            <button type="submit" className="btn-secondary w-full !py-3 !text-xs font-semibold">
+              <LogOut className="h-4 w-4" /> Sign out and use another account
+            </button>
+          </form>
         </div>
 
         <p className="mt-5 text-[11px]" style={{ color: "var(--dim)" }}>
