@@ -64,7 +64,10 @@ elif grep -q "have not yet been applied" <<<"$status"; then
   [ -n "$direct" ] || { echo "DIRECT_URL is not set in $env_file." >&2; exit 1; }
   mkdir -p "$backups"
   file="$backups/pre-$tag-$(date -u +%Y%m%dT%H%MZ).dump"
-  docker run --rm --env-file <(printf 'PGURL=%s\n' "$direct") postgres:17-alpine \
+  # The database on this server (deploy/db) is only reachable on its internal network.
+  network=bridge
+  case "$direct" in *@mergio-postgres:*) network=mergio-db ;; esac
+  docker run --rm --network "$network" --env-file <(printf 'PGURL=%s\n' "$direct") postgres:17-alpine \
     sh -c 'pg_dump "$PGURL" --format=custom --no-owner' >"$file.partial"
   mv "$file.partial" "$file"
   echo "Saved $file ($(du -h "$file" | cut -f1))."

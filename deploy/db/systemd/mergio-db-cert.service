@@ -1,0 +1,8 @@
+[Unit]
+Description=Give Mergio's PgBouncer the renewed TLS certificate
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/mergio/db/stack/cert-sync.sh

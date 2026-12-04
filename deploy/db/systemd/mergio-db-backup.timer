@@ -1,0 +1,12 @@
+[Unit]
+Description=Back up the Mergio database every 6 hours
+
+[Timer]
+# 03:30, 09:30, 15:30, 21:30 IST
+OnCalendar=*-*-* 04,10,16,22:00:00 UTC
+RandomizedDelaySec=5min
+# Runs a missed backup after the server was off.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
