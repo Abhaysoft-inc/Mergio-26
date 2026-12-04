@@ -11,6 +11,15 @@ import { Icon } from "./icon";
 import { HeroSnow } from "./snow";
 import { GdgLogo } from "./gdg-logo";
 
+const comingSoon = {
+  side: "left",
+  trigger: "load",
+  title: ["Coming", "soon"],
+  sub: "Registrations open soon",
+  foot: "Winter edition",
+  label: "Mergio, winter edition: coming soon. Registrations open soon.",
+} as const satisfies Omit<React.ComponentProps<typeof IdBadge>, "layout" | "art">;
+
 export function Hero({ viewer }: { viewer: Viewer }) {
   const account = accountLink(viewer);
   return (
@@ -24,20 +33,12 @@ export function Hero({ viewer }: { viewer: Viewer }) {
       <HeroTrees />
       <HeroSnow />
       <WinterScene />
-      {!registrationsOpen && (
-        <IdBadge
-          side="left"
-          trigger="load"
-          art={<CoderArt />}
-          title={["Coming", "soon"]}
-          sub="Registrations open soon"
-          foot="Winter edition"
-          label="Mergio, winter edition: coming soon. Registrations open soon."
-        />
-      )}
+      {!registrationsOpen && <IdBadge layout="side" art={<CoderArt uid="side" />} {...comingSoon} />}
 
       <div className="wrap hero-inner">
-        <span className="pill">
+        {/* Phones and tablets: the badge takes the pill's place (it says the same thing). */}
+        {!registrationsOpen && <IdBadge layout="inline" art={<CoderArt uid="inline" />} {...comingSoon} />}
+        <span className={`pill${registrationsOpen ? "" : " pill-has-badge"}`}>
           <b>Winter edition</b>
           {registrationsOpen ? "Registrations are open" : "Registrations opening soon"}
         </span>
