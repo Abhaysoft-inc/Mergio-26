@@ -1,6 +1,6 @@
 // Renders an email template into a subject, a plain-text body and an HTML body.
 //
-// Template syntax (what organizers see and edit in /admin/emails/templates):
+// Template syntax (what organizers see and edit in the admin panel, /emails/templates):
 //   {{name}}                       a variable; in HTML it is escaped, so people's text is safe
 //   {{#name}} ... {{/name}}        shown only when the variable has a value
 //   {{^name}} ... {{/name}}        shown only when it is empty

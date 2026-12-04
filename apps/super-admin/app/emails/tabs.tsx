@@ -1,10 +1,10 @@
 import Link from "next/link";
 
 const TABS = [
-  { href: "/admin/emails", label: "Outbox" },
-  { href: "/admin/emails/templates", label: "Templates" },
-  { href: "/admin/emails/announcements", label: "Announcements" },
-  { href: "/admin/emails/invitations", label: "Invitations" },
+  { href: "/emails", label: "Outbox" },
+  { href: "/emails/templates", label: "Templates" },
+  { href: "/emails/announcements", label: "Announcements" },
+  { href: "/emails/invitations", label: "Invitations" },
 ] as const;
 
 /**
@@ -14,7 +14,7 @@ const TABS = [
 export function EmailTabs({ current, intro }: { current: (typeof TABS)[number]["label"]; intro: string }) {
   return (
     <div>
-      <h1 className="text-4xl leading-tight font-semibold tracking-tight">Emails</h1>
+      <h1 className="text-2xl font-bold tracking-tight">Emails</h1>
       <p className="mt-2 max-w-2xl text-(color:--muted)">{intro}</p>
       <nav aria-label="Email sections" className="mt-6 flex flex-wrap gap-2">
         {TABS.map((tab) => (

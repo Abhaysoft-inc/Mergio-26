@@ -4,10 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@repo/db";
 import { requireAdmin } from "@/lib/dal";
-import { loadTemplate, previewTemplate } from "@/lib/email-admin";
+import { loadTemplate, previewTemplate } from "@/lib/emails/admin";
 import { TemplateEditor } from "./template-editor";
 
-export const metadata: Metadata = { title: "Edit email template — Mergio" };
+export const metadata: Metadata = { title: "Edit email template" };
 
 export default async function TemplatePage({ params }: { params: Promise<{ key: string }> }) {
   await requireAdmin();
@@ -17,8 +17,8 @@ export default async function TemplatePage({ params }: { params: Promise<{ key: 
   const template = await loadTemplate(prisma, key);
 
   return (
-    <div className="w-full">
-      <Link href="/admin/emails/templates" className="text-sm text-(color:--muted) hover:text-(color:--text)">
+    <div className="p-8">
+      <Link href="/emails/templates" className="text-sm text-(color:--muted) hover:text-(color:--text)">
         ← Templates
       </Link>
       <h1 className="mt-3 mb-0 text-3xl font-semibold tracking-tight">{definition.name}</h1>

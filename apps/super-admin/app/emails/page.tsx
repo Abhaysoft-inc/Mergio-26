@@ -2,11 +2,11 @@ import { prisma, type Prisma } from "@repo/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/dal";
-import { OUTBOX_STATUSES, outboxStats, type OutboxStatus } from "@/lib/email-admin";
+import { OUTBOX_STATUSES, outboxStats, type OutboxStatus } from "@/lib/emails/admin";
 import { formatDateTime } from "@/lib/format";
 import { EmailTabs, StatusBadge } from "./tabs";
 
-export const metadata: Metadata = { title: "Emails — Mergio" };
+export const metadata: Metadata = { title: "Emails" };
 
 const PAGE_SIZE = 50;
 
@@ -57,11 +57,11 @@ export default async function EmailOutboxPage({
     const merged = { status, q: query || undefined, category, ...changes };
     for (const [key, value] of Object.entries(merged)) if (value) next.set(key, value);
     const qs = next.toString();
-    return `/admin/emails${qs ? `?${qs}` : ""}`;
+    return `/emails${qs ? `?${qs}` : ""}`;
   };
 
   return (
-    <div className="w-full">
+    <div className="p-8">
       <EmailTabs
         current="Outbox"
         intro="Every email Mergio sends goes through this queue. Failed emails are retried automatically up to 5 times; unsent emails expire after 7 days."
@@ -69,8 +69,8 @@ export default async function EmailOutboxPage({
 
       {!stats.configured && (
         <p className="form-alert mt-6" role="alert">
-          Sending is off: <code>RESEND_API_KEY</code> isn&apos;t set for the web app, so emails only queue up here.
-          Set it (and the same on the backend server) to start sending.
+          Sending is off: <code>RESEND_API_KEY</code> isn&apos;t set for the admin panel, so emails only queue up here.
+          Set it here, on the web app and on the backend server to start sending.
         </p>
       )}
 
@@ -106,7 +106,7 @@ export default async function EmailOutboxPage({
             </Link>
           ))}
         </nav>
-        <form action="/admin/emails" method="get" className="flex flex-wrap items-center gap-2">
+        <form action="/emails" method="get" className="flex flex-wrap items-center gap-2">
           {status && <input type="hidden" name="status" value={status} />}
           <select
             name="category"
@@ -140,7 +140,7 @@ export default async function EmailOutboxPage({
           <ul className="m-0 list-none p-0">
             {emails.map((email) => (
               <li key={email.id} className="border-b border-(color:--border) py-3 first:pt-0 last:border-b-0 last:pb-0">
-                <Link href={`/admin/emails/outbox/${email.id}`} className="group block">
+                <Link href={`/emails/outbox/${email.id}`} className="group block">
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={email.status} />
                     <span className="font-medium group-hover:text-(color:--ice)">{email.subject}</span>

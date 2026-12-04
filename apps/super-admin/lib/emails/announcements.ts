@@ -2,9 +2,9 @@ import "server-only";
 import { prisma, type AnnouncementAudience, type Prisma } from "@repo/db";
 import { queueCustomEmail } from "@repo/email/server";
 import { z } from "zod";
-import { deliverAfterResponse, firstNameOf, siteUrl, unsubscribeLink } from "./email";
+import { deliverAfterResponse, firstNameOf, siteUrl, unsubscribeLink } from "./send";
 
-// Announcements (/admin/emails/announcements): an email to a group of registered people. Sending
+// Announcements (/emails/announcements): an email to a group of registered people. Sending
 // writes one outbox row per recipient; the backend worker sends them in batches within the daily
 // allowance, important (transactional) emails first.
 

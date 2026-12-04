@@ -5,7 +5,7 @@ import { unsubscribeUrl, type TemplateVars } from "@repo/email";
 import { queueTemplateEmail, sendEmails } from "@repo/email/server";
 
 // Email for the web app, on top of @repo/email. queueEmail() renders a template (as organizers
-// last edited it in /admin/emails/templates) into the outbox inside the caller's transaction;
+// last edited it in the admin panel) into the outbox inside the caller's transaction;
 // deliverAfterResponse() sends it once the response has gone out. Anything that fails is retried
 // by the backend worker.
 

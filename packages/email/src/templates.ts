@@ -1,5 +1,5 @@
 // Every email Mergio sends, with its default text. Organizers can change the subject and body in
-// /admin/emails/templates; the change is stored in EmailTemplate and "Reset to default" removes
+// the admin panel (/emails/templates); the change is stored in EmailTemplate and "Reset to default" removes
 // it. The keys never change: code refers to them.
 
 export type TemplateVariable = { name: string; description: string; sample: string };

@@ -2,14 +2,14 @@ import { prisma } from "@repo/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AUDIENCES, countRecipients } from "@/lib/announcements";
+import { AUDIENCES, countRecipients } from "@/lib/emails/announcements";
 import { requireAdmin } from "@/lib/dal";
 import { formatDateTime } from "@/lib/format";
 import { EmailFrame } from "../../action-button";
 import { StatusBadge } from "../../tabs";
 import { AnnouncementEditor } from "./announcement-editor";
 
-export const metadata: Metadata = { title: "Announcement — Mergio" };
+export const metadata: Metadata = { title: "Announcement" };
 
 export default async function AnnouncementPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
@@ -27,8 +27,8 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
     ]);
     const count = (status: string) => byStatus.find((row) => row.status === status)?._count._all ?? 0;
     return (
-      <div className="w-full">
-        <Link href="/admin/emails/announcements" className="text-sm text-(color:--muted) hover:text-(color:--text)">
+      <div className="p-8">
+        <Link href="/emails/announcements" className="text-sm text-(color:--muted) hover:text-(color:--text)">
           ← Announcements
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -55,7 +55,7 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
           ))}
         </dl>
         <p className="mt-4 text-sm">
-          <Link href="/admin/emails?category=announcement" className="text-(color:--ice) hover:underline">
+          <Link href="/emails?category=announcement" className="text-(color:--ice) hover:underline">
             See the individual emails in the outbox
           </Link>
         </p>
@@ -77,8 +77,8 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
   );
 
   return (
-    <div className="w-full">
-      <Link href="/admin/emails/announcements" className="text-sm text-(color:--muted) hover:text-(color:--text)">
+    <div className="p-8">
+      <Link href="/emails/announcements" className="text-sm text-(color:--muted) hover:text-(color:--text)">
         ← Announcements
       </Link>
       <h1 className="mt-3 mb-0 text-3xl font-semibold tracking-tight">Announcement</h1>

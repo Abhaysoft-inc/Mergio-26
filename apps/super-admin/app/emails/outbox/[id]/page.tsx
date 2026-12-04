@@ -8,7 +8,7 @@ import { ActionButton, EmailFrame } from "../../action-button";
 import { cancelEmailAction, retryEmailAction } from "../../actions";
 import { StatusBadge } from "../../tabs";
 
-export const metadata: Metadata = { title: "Email — Mergio" };
+export const metadata: Metadata = { title: "Email" };
 
 export default async function OutboxEmailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
@@ -34,7 +34,7 @@ export default async function OutboxEmailPage({ params }: { params: Promise<{ id
     ...(email.announcement
       ? ([[
           "Announcement",
-          <Link key="a" href={`/admin/emails/announcements/${email.announcement.id}`} className="text-(color:--ice) hover:underline">
+          <Link key="a" href={`/emails/announcements/${email.announcement.id}`} className="text-(color:--ice) hover:underline">
             {email.announcement.subject}
           </Link>,
         ]] as [string, React.ReactNode][])
@@ -42,8 +42,8 @@ export default async function OutboxEmailPage({ params }: { params: Promise<{ id
   ];
 
   return (
-    <div className="w-full">
-      <Link href="/admin/emails" className="text-sm text-(color:--muted) hover:text-(color:--text)">
+    <div className="p-8">
+      <Link href="/emails" className="text-sm text-(color:--muted) hover:text-(color:--text)">
         ← Outbox
       </Link>
       <div className="mt-3 flex flex-wrap items-center gap-3">

@@ -3,9 +3,9 @@ import { prisma } from "@repo/db";
 import { getTemplateDefinition, renderTemplate, sampleVars, templateVariables, TEMPLATES } from "@repo/email";
 import { loadTemplate, queueCustomEmail } from "@repo/email/server";
 import { z } from "zod";
-import { deliverAfterResponse, firstNameOf, siteUrl, unsubscribeLink } from "./email";
+import { deliverAfterResponse, firstNameOf, siteUrl, unsubscribeLink } from "./send";
 
-// Organizer tools for email (/admin/emails): the outbox, and editing the templates.
+// Organizer tools for email (/emails): the outbox, and editing the templates.
 
 export const templateSchema = z.object({
   subject: z.string().trim().min(3, "Write a subject.").max(200, "Keep the subject under 200 characters."),

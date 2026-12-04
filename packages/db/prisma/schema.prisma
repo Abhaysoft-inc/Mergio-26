@@ -502,7 +502,7 @@ enum AnnouncementStatus {
   SENT
 }
 
-// An email to a group of registered people, written in /admin/emails/announcements.
+// An email to a group of registered people, written in the admin panel (/emails/announcements).
 model Announcement {
   id             String               @id @default(cuid())
   subject        String

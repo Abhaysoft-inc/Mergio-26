@@ -2,15 +2,16 @@ import { prisma } from "@repo/db";
 import { autoFreezeAt, boardPhase } from "@repo/scoring";
 import { readBoard, type BoardRow, type LeaderboardSeason } from "@repo/scoring/server";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { unmatchedColleges } from "@/lib/colleges";
-import { requireAdmin } from "@/lib/dal";
+import { requireAdminWithRole } from "@/lib/dal";
 import { formatDateTime } from "@/lib/format";
-import { activeSeason } from "@/lib/projects-server";
+import { activeSeason } from "@/lib/season";
 import { addCollegeAction, leaderboardAction, mapCollegeAction, verifyAction } from "./actions";
 import { ActionButton, AddCollegeForm, MapCollegeForm, VerifyButton } from "./controls";
 
-export const metadata: Metadata = { title: "Leaderboard — Mergio admin" };
+export const metadata: Metadata = { title: "Leaderboard" };
+
+const WEB_URL = process.env.NEXT_PUBLIC_WEB_URL || "https://mergio.in";
 
 const heading = "font-mono text-xs tracking-widest text-(color:--muted) uppercase";
 
@@ -24,10 +25,10 @@ const liveView = (season: LeaderboardSeason): LeaderboardSeason => ({
 });
 
 export default async function AdminLeaderboardPage() {
-  const user = await requireAdmin();
+  const user = await requireAdminWithRole();
   const season = await activeSeason();
   if (!season) {
-    return <p className="text-(color:--muted)">There is no active season.</p>;
+    return <p className="p-8 text-(color:--muted)">There is no active season.</p>;
   }
   const phase = boardPhase(season);
   const [publicTop, liveTop, unmatched, people] = await Promise.all([
@@ -47,14 +48,14 @@ export default async function AdminLeaderboardPage() {
   const freezeAt = autoFreezeAt(season);
 
   return (
-    <div className="w-full">
-      <h1 className="text-4xl leading-tight font-semibold tracking-tight">Leaderboard</h1>
+    <div className="p-8">
+      <h1 className="text-2xl font-bold tracking-tight">Leaderboard</h1>
       <p className="mt-2 max-w-2xl text-(color:--muted)">
         Freeze, finalize and check the boards for {season.name}. While frozen, every rank shown
         (public boards, the API and contributors&apos; dashboards) is the frozen one; scoring carries on.
-        <Link href="/leaderboard" className="ml-2 text-(color:--ice) hover:underline">
-          Open the public board
-        </Link>
+        <a href={`${WEB_URL}/leaderboard`} target="_blank" rel="noopener noreferrer" className="ml-2 text-(color:--ice) hover:underline">
+          Open the public board ↗
+        </a>
       </p>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">

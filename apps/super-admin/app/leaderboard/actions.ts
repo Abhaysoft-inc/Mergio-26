@@ -1,25 +1,32 @@
 "use server";
 
 import { verifyBoard, type Verification } from "@repo/scoring/server";
-import { revalidatePath } from "next/cache";
-import { addCollege, mapCollegeAlias } from "@/lib/colleges";
-import { getSession } from "@/lib/dal";
-import { LEADERBOARD_ACTIONS, runLeaderboardAction, type LeaderboardAction } from "@/lib/leaderboard-admin";
-import { activeSeason } from "@/lib/projects-server";
 import { istWeekKey } from "@repo/scoring";
+import { revalidatePath } from "next/cache";
+import { writeAuditLog } from "@/lib/audit";
+import { addCollege, mapCollegeAlias } from "@/lib/colleges";
+import { requireAdmin, requireAdminWithRole } from "@/lib/dal";
+import { LEADERBOARD_ACTIONS, runLeaderboardAction, type LeaderboardAction } from "@/lib/leaderboard";
+import { activeSeason } from "@/lib/season";
 
 export type AdminState = { error?: string; done?: string };
 
 export async function leaderboardAction(action: LeaderboardAction): Promise<AdminState> {
   // A bound argument comes from the client like any other, so check it.
   if (!LEADERBOARD_ACTIONS.includes(action)) return { error: "Unknown action." };
-  const session = await getSession();
-  if (!session) return { error: "Your session expired. Sign in with GitHub again." };
-  const result = await runLeaderboardAction(session.user, action);
+  const admin = await requireAdminWithRole();
+  const season = await activeSeason();
+  const result = await runLeaderboardAction(admin, action);
   if (!result.ok) return { error: result.message };
-  revalidatePath("/admin/leaderboard");
-  revalidatePath("/leaderboard", "layout");
-  revalidatePath("/dashboard");
+  if (season) {
+    await writeAuditLog({
+      actorId: admin.id,
+      action: `LEADERBOARD_${action.toUpperCase()}`,
+      entity: "Season",
+      entityId: season.id,
+    });
+  }
+  revalidatePath("/leaderboard");
   return { done: result.message };
 }
 
@@ -27,8 +34,7 @@ export type VerifyState = { error?: string; results?: Verification[] };
 
 /** Compares the main live boards in Redis with a fresh SQL computation. */
 export async function verifyAction(): Promise<VerifyState> {
-  const session = await getSession();
-  if (!session?.user.isAdmin) return { error: "Organizers only." };
+  await requireAdmin();
   const season = await activeSeason();
   if (!season) return { error: "There is no active season." };
   const now = new Date();
@@ -45,22 +51,34 @@ export async function verifyAction(): Promise<VerifyState> {
 }
 
 export async function mapCollegeAction(label: string, _prev: AdminState, formData: FormData): Promise<AdminState> {
-  const session = await getSession();
-  if (!session?.user.isAdmin) return { error: "Organizers only." };
+  const admin = await requireAdmin();
   const collegeId = formData.get("collegeId")?.toString() ?? "";
   if (!collegeId) return { error: "Pick a college from the suggestions." };
-  const result = await mapCollegeAlias(label, collegeId, session.user.id);
+  const result = await mapCollegeAlias(label, collegeId, admin.id);
   if (!result.ok) return { error: result.message };
-  revalidatePath("/admin/leaderboard");
+  await writeAuditLog({
+    actorId: admin.id,
+    action: "MAP_COLLEGE_ALIAS",
+    entity: "College",
+    entityId: collegeId,
+    after: { label, mapped: result.mapped },
+  });
+  revalidatePath("/leaderboard");
   return { done: `Mapped ${result.mapped} ${result.mapped === 1 ? "profile" : "profiles"}.` };
 }
 
 export async function addCollegeAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
-  const session = await getSession();
-  if (!session?.user.isAdmin) return { error: "Organizers only." };
+  const admin = await requireAdmin();
   const text = (name: string) => formData.get(name)?.toString() ?? "";
   const result = await addCollege({ name: text("name"), state: text("state"), city: text("city") });
   if (!result.ok) return { error: result.message };
-  revalidatePath("/admin/leaderboard");
+  await writeAuditLog({
+    actorId: admin.id,
+    action: "ADD_COLLEGE",
+    entity: "College",
+    entityId: result.college.id,
+    after: result.college,
+  });
+  revalidatePath("/leaderboard");
   return { done: `Added ${result.college.name}.` };
 }

@@ -1,11 +1,12 @@
 # Email: endpoints and how it works
 
-Mergio's email (F-13, partly) lives in three places:
+Mergio's email (F-13, partly) lives in four places:
 
 | Where | What |
 | --- | --- |
 | `packages/email` | Templates (`src/templates.ts`), the renderer, unsubscribe tokens, and the outbox: queueing and sending through Resend (`src/server`). |
-| `apps/web` | Queues emails as things happen (project and registration decisions, welcome emails, invitations, announcements) and sends them right after the response. Organizer pages at `/admin/emails`. |
+| `apps/web` | Queues emails as things happen (project and registration decisions, welcome emails) and sends them right after the response. Handles invitation links (`/invite/<token>`) and unsubscribes. |
+| `apps/super-admin` | The organizer pages at `/emails` on the admin panel (admin.mergio.in): outbox, templates, announcements, maintainer invitations. Queues announcements and invitations. |
 | `apps/backend` worker | Every 15 s: retries what failed, sends announcements and invitations in batches within `EMAIL_DAILY_LIMIT`, expires emails unsent for 7 days. |
 
 An email is written to `EmailOutbox` in the same transaction as the change it reports. Sending
@@ -64,7 +65,11 @@ The token is `base64url(HMAC-SHA256(BETTER_AUTH_SECRET, "unsubscribe:" + lower-c
 
 ## Organizer pages (server actions, no JSON API)
 
-All under `/admin/emails`, for organizers (`requireAdmin()` in every page and action):
+All under `/emails` in the admin panel (`apps/super-admin`, admin.mergio.in), for organizers
+(`requireAdmin()` in every page and action; every change is written to the audit trail). The
+admin panel needs the same `RESEND_API_KEY`, `EMAIL_FROM` and `EMAIL_DAILY_LIMIT` as the web app,
+and `BETTER_AUTH_URL` pointing at mergio.in so links in emails (and signed unsubscribe links) are
+the web app's:
 
 - **Outbox**: every email, filter by status/category, search; open one to see it as sent, retry
   a failed or cancelled one, send a pending one now, or cancel it.
