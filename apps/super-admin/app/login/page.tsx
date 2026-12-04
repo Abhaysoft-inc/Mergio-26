@@ -1,8 +1,14 @@
 import { ArrowRight, Sparkles } from "lucide-react";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/dal";
 
 export const metadata = { title: "Organizer Authentication" };
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  // Already signed in (e.g. the browser auto-completed /login): go to the dashboard, which
+  // sends non-organizers on to /unauthorized.
+  if (await getSession()) redirect("/");
+
   const webUrl = process.env.NEXT_PUBLIC_WEB_URL || "http://localhost:3001";
 
   return (
