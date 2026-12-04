@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { accountLink, links, navItems, type Viewer } from "@/lib/content";
 import { Icon } from "./icon";
 import { ThemeToggle } from "./theme-toggle";
+import { BrandLogo } from "@/components/site/brand-logo";
 
 export function SiteHeader({ viewer }: { viewer: Viewer }) {
   const account = accountLink(viewer);
@@ -43,9 +44,7 @@ export function SiteHeader({ viewer }: { viewer: Viewer }) {
     <header className={scrolled ? "scrolled" : undefined}>
       <div className="pnav">
         <a className="brand" href="#top" aria-label="Mergio home">
-          <span className="brand-mark">
-            <Icon name="flake" size={14} />
-          </span>
+          <BrandLogo height={30} eager />
           Mergio
         </a>
         <span className="sep" aria-hidden="true" />

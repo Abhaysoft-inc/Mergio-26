@@ -4,9 +4,9 @@ import { IconSprite } from "@/components/landing/art/icon-sprite";
 import { Moon } from "@/components/landing/art/moon";
 import { Stars } from "@/components/landing/art/stars";
 import { WinterScene } from "@/components/landing/art/winter-scene";
-import { Icon } from "@/components/landing/icon";
 import { HeroSnow } from "@/components/landing/snow";
 import { ThemeToggle } from "@/components/landing/theme-toggle";
+import { BrandLogo } from "@/components/site/brand-logo";
 
 // The landing hero's winter sky (night in dark mode, day in light mode) around an inner page:
 // the account pages and the project pages both sit in it, so they feel like part of the site.
@@ -33,9 +33,7 @@ export function SkyShell({
         <WinterScene />
         <div className="wrap auth-top">
           <Link className="brand" href="/" aria-label="Mergio home">
-            <span className="brand-mark">
-              <Icon name="flake" size={14} />
-            </span>
+            <BrandLogo height={32} eager />
             {/* Mark only on small phones, so the nav links fit beside it. */}
             <span className="max-[420px]:sr-only">Mergio</span>
           </Link>
