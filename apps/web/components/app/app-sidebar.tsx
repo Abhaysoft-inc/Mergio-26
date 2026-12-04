@@ -126,7 +126,7 @@ export function AppSidebar({ nav }: { nav: AppNavData }) {
           Mergio
         </Link>
         {nav.seasonName && (
-          <span className="hidden rounded-full border border-(color:--panel-border-strong) px-2.5 py-0.5 font-mono text-[11px] tracking-wider text-(color:--ice) uppercase lg:inline">
+          <span className="kicker hidden rounded-full border border-(color:--panel-border-strong) px-2.5 py-0.5 font-mono text-[11px] tracking-wider text-(color:--ice) uppercase lg:inline">
             {nav.seasonName}
           </span>
         )}
@@ -162,7 +162,7 @@ export function AppSidebar({ nav }: { nav: AppNavData }) {
           {groups.map((group) => (
             <div key={group.title || "home"}>
               {group.title && (
-                <p className="mb-1.5 px-3 font-mono text-[11px] font-medium tracking-[.14em] text-(color:--dim) uppercase">
+                <p className="kicker mb-1.5 px-3 font-mono text-[11px] font-medium tracking-[.14em] text-(color:--dim) uppercase">
                   {group.title}
                 </p>
               )}

@@ -3,27 +3,60 @@
 .app-page { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-items: start; overflow: clip; }
 .app-page > .aurora { opacity: .4; }
 
-/* Dark mode: near-black instead of midnight blue. Ice blue stays as the accent (icons, labels,
-   active states), not the surface colour. Light mode keeps the day sky. */
+/* Dark mode: a snowy winter night. A deep midnight-blue sky, warm lamplight glowing through the
+   falling snow, cards of midnight glass with moonlit frost on top and a faint warm reflection from
+   the lamps below. Light mode keeps the day sky. */
 :root:not([data-theme="light"]) .app-page {
-  --bg: #050506;
-  --panel-bg: linear-gradient(180deg, rgba(20, 20, 23, .92), rgba(13, 13, 15, .95));
-  --panel-border: rgba(255, 255, 255, .075);
-  --panel-border-strong: rgba(255, 255, 255, .14);
-  --panel-highlight: rgba(255, 255, 255, .04);
-  --panel-shadow: 0 20px 40px -28px rgba(0, 0, 0, .95);
-  --panel-glow: rgba(255, 255, 255, .03);
-  --ice-faint: rgba(255, 255, 255, .035);
-  --ice-soft: rgba(255, 255, 255, .07);
-  --surface-2: #17171a;
-  --border-strong: rgba(255, 255, 255, .13);
+  --bg: #060B1A;
+  --panel-bg: radial-gradient(130% 80% at 50% -20%, rgba(190, 215, 255, .08), transparent 60%),
+    radial-gradient(120% 70% at 50% 120%, rgba(255, 176, 102, .05), transparent 60%),
+    linear-gradient(180deg, rgba(15, 25, 52, .78), rgba(8, 14, 32, .86));
+  --panel-border: rgba(170, 200, 255, .14);
+  --panel-border-strong: rgba(190, 215, 255, .28);
+  --panel-highlight: rgba(220, 235, 255, .14);
+  --panel-shadow: 0 30px 60px -32px rgba(0, 0, 0, .9), 0 0 50px -30px rgba(120, 160, 255, .3);
+  --panel-glow: rgba(190, 215, 255, .12);
+  --ice-faint: rgba(170, 200, 255, .06);
+  --ice-soft: rgba(170, 200, 255, .1);
+  --surface-2: #0E1730;
+  --border-strong: rgba(170, 200, 255, .2);
 }
-:root:not([data-theme="light"]) .app-page::before { background: radial-gradient(60% 30% at 50% 0%, rgba(255, 255, 255, .035), transparent 70%), linear-gradient(180deg, #08080a, #050506 600px); }
+/* The night sky: deep midnight blue, darkest at the bottom, with moonlight in the top right. */
+:root:not([data-theme="light"]) .app-page::before { background:
+  radial-gradient(40% 36% at 88% 4%, rgba(200, 220, 255, .14), transparent 70%),
+  radial-gradient(70% 40% at 40% 0%, rgba(60, 90, 170, .22), transparent 70%),
+  linear-gradient(180deg, #0B1634 0%, #0A1430 30%, #081028 60%, #050A1A 100%); }
+/* A frost glint along the top edge of every card. */
+:root:not([data-theme="light"]) .app-page .app-section,
+:root:not([data-theme="light"]) .app-page .app-stat { position: relative; }
+:root:not([data-theme="light"]) .app-page .app-section::after,
+:root:not([data-theme="light"]) .app-page .app-stat::after { content: ""; position: absolute; top: 0; left: 12%; right: 12%; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(205, 232, 255, .55), transparent); }
 :root:not([data-theme="light"]) .app-page > .aurora { opacity: .12; }
-:root:not([data-theme="light"]) .app-page .stars { opacity: .55; }
+:root:not([data-theme="light"]) .app-page .stars { opacity: .7; }
+/* The moon and the forest stay put while the page scrolls, so the night is always there behind the
+   cards (which frost it over as they pass). */
+.app-page > .moon { position: fixed; top: 64px; right: 4%; width: 110px; height: 110px; }
+.app-page > .night-snow { z-index: -1; }
+.app-page > .city-scene { position: fixed; left: 264px; bottom: 0; width: calc(100% - 264px); height: 300px; z-index: -1; pointer-events: none; }
+.city-light { animation: city-twinkle 2.6s ease-in-out infinite; }
+.city-light:nth-child(3n) { animation-delay: .9s; }
+.city-light:nth-child(3n + 1) { animation-delay: 1.7s; }
+@keyframes city-twinkle { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .city-light { animation: none; } }
+/* Mist where the forest meets the sky, and a cold glow off the snow on the ground. */
+/* Warm city light in the snowy air: a glow rising off the lamp-lit street and a few far-off lights. */
+:root:not([data-theme="light"]) .app-page::after { content: ""; position: fixed; left: 264px; right: 0; top: 0; bottom: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(circle at 96% 38%, rgba(255, 186, 110, .16), transparent 70px),
+    radial-gradient(circle at 4% 30%, rgba(255, 186, 110, .1), transparent 60px),
+    radial-gradient(90% 34% at 50% 100%, rgba(255, 190, 120, .12), transparent 70%); }
+/* The moon only where the margin beside the content column is wide enough for it. */
+@media (max-width: 1799px) { .app-page > .moon { display: none; } }
+[data-theme="light"] .app-page > .night-snow, [data-theme="light"] .app-page > .city-scene { display: none; }
 
 .app-side { position: sticky; top: 0; z-index: 20; height: 100svh; display: flex; flex-direction: column; gap: 18px; padding: 18px 12px 14px;
-  border-right: 1px solid var(--panel-border); background: rgba(10, 10, 12, .82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  border-right: 1px solid var(--panel-border); background: linear-gradient(180deg, rgba(10, 18, 40, .84), rgba(6, 11, 26, .9)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 [data-theme="light"] .app-side { background: rgba(255, 255, 255, .72); }
 .app-side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
 .app-side-top .brand { padding-right: 8px; }
@@ -32,8 +65,8 @@
 
 .app-nav-link { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 500; transition: background-color .15s, color .15s; }
 .app-nav-link > svg { flex: none; opacity: .85; }
-.app-nav-link:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
-.app-nav-link.is-active { color: var(--text); background: rgba(255, 255, 255, .08); box-shadow: inset 2px 0 0 var(--ice); }
+.app-nav-link:hover { color: var(--text); background: rgba(170, 200, 255, .07); }
+.app-nav-link.is-active { color: var(--text); background: linear-gradient(90deg, rgba(170, 200, 255, .15), rgba(170, 200, 255, .04)); box-shadow: inset 2px 0 0 var(--ice); }
 [data-theme="light"] .app-nav-link:hover { background: rgba(14, 23, 38, .05); }
 [data-theme="light"] .app-nav-link.is-active { background: rgba(var(--ice-rgb), .1); }
 .app-nav-link.is-active > svg { color: var(--ice); opacity: 1; }
@@ -58,23 +91,25 @@
 .app-section .app-list > li:first-child { border-top: 0; }
 .app-list > li.app-row-link { padding: 0; }
 .app-row-link > a, .app-row-link > div { display: block; padding: 14px 24px; transition: background-color .15s; }
-.app-row-link > a:hover { background: rgba(255, 255, 255, .035); }
+.app-row-link > a:hover { background: rgba(170, 200, 255, .05); }
 .app-stat { display: flex; flex-direction: column; padding: 20px 22px; }
 .app-stat-gold { border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--gold) 14%, transparent), transparent 70%), var(--panel-bg); }
-.app-stat-ice { border-color: rgba(var(--ice-rgb), .3); background: radial-gradient(90% 80% at 100% 0%, rgba(var(--ice-rgb), .07), transparent 70%), var(--panel-bg); }
+.app-stat-ice { border-color: rgba(190, 215, 255, .3); background: radial-gradient(90% 80% at 100% 0%, rgba(190, 215, 255, .12), transparent 70%), var(--panel-bg); }
 
 @media (max-width: 960px) {
   .app-page { grid-template-columns: minmax(0, 1fr); }
   /* No backdrop-filter here: it would make the fixed drawer position against this bar, not the screen. */
   .app-side { position: sticky; top: 0; height: auto; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--panel-border);
-    -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10, 10, 12, .96); }
+    -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(7, 13, 30, .96); }
   [data-theme="light"] .app-side { background: rgba(247, 250, 254, .96); }
   .app-menu-btn { display: inline-grid; }
   .app-side-body { display: none; }
   .app-side[data-open] .app-side-body { display: flex; position: fixed; inset: 59px 0 0; z-index: 30; padding: 18px 14px; overflow-y: auto;
-    background: #0A0A0C; }
+    background: #070D1E; }
   [data-theme="light"] .app-side[data-open] .app-side-body { background: #F7FAFE; }
   .app-main { padding: 24px 16px 72px; }
+  .app-page > .city-scene { left: 0; width: 100%; height: 190px; }
+  :root:not([data-theme="light"]) .app-page::after { left: 0; }
 }
 @media (max-width: 640px) {
   .app-section .app-list > li, .app-row-link > a, .app-row-link > div { padding-left: 18px; padding-right: 18px; }

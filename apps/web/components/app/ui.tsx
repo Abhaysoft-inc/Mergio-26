@@ -8,7 +8,7 @@ import { SleepyAnimal, type SleepyAnimalName } from "./sleepy-animals";
 
 /** Small uppercase label used for section titles and stat labels. */
 export const labelClass =
-  "font-mono text-[12px] font-medium tracking-[.14em] text-(color:--muted) uppercase";
+  "app-label font-mono text-[12px] font-medium tracking-[.14em] text-(color:--muted) uppercase";
 
 export function PageHeader({
   eyebrow,
@@ -39,7 +39,7 @@ export function PageHeader({
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
           {eyebrow && (
-            <p className="mb-2 font-mono text-xs tracking-[.14em] text-(color:--ice) uppercase">
+            <p className="app-eyebrow mb-2 font-mono text-xs tracking-[.14em] text-(color:--ice) uppercase">
               {eyebrow}
             </p>
           )}

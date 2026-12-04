@@ -37,7 +37,7 @@ export function ProjectWorkspaceHeader({
   ];
   return (
     <div className="mb-6">
-      <p className="mb-2 font-mono text-xs tracking-[.14em] text-(color:--ice) uppercase">
+      <p className="kicker mb-2 font-mono text-xs tracking-[.14em] text-(color:--ice) uppercase">
         Your project
       </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
