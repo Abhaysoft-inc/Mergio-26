@@ -2,12 +2,22 @@ import { steps } from "@/lib/content";
 import { Summit } from "./art/summit";
 import { Icon } from "./icon";
 import { SectionHead } from "./section-head";
+import { MergeArt } from "./art/badge-art";
+import { IdBadge } from "./id-badge";
 
 // The steps climb a snowy mountain trail from left to right; the merge is the summit.
 // On narrower screens they stack along a vertical trail instead.
 export function HowItWorks() {
   return (
     <section className="section" id="how">
+      <IdBadge
+        side="left"
+        art={<MergeArt />}
+        title={["Fork. Code.", "Merge."]}
+        sub="Your first PR in three steps"
+        foot="How it works"
+        label="Fork, code, merge: your first pull request in three steps."
+      />
       <div className="wrap">
         <SectionHead
           eyebrow="How it works"

@@ -2,12 +2,22 @@ import { faqs, links } from "@/lib/content";
 import { SnowLedge } from "./art/snow-ledge";
 import { Icon } from "./icon";
 import { SectionHead } from "./section-head";
+import { QuestionArt } from "./art/badge-art";
+import { IdBadge } from "./id-badge";
 
 // Native <details> handles open/close, so this stays a server component.
 // The open/close animation is CSS-only (::details-content) and falls back to an instant toggle.
 export function Faq() {
   return (
     <section className="section" id="faq">
+      <IdBadge
+        side="right"
+        art={<QuestionArt />}
+        title={["Ask us", "anything"]}
+        sub="Answers to common questions"
+        foot="FAQ"
+        label="Ask us anything: answers to common questions."
+      />
       <div className="wrap faq">
         <div className="faq-side">
           <SectionHead

@@ -4,6 +4,8 @@ import { type Level, Slope } from "./art/slope";
 import { SnowLedge } from "./art/snow-ledge";
 import { Icon } from "./icon";
 import { SectionHead } from "./section-head";
+import { StarArt } from "./art/badge-art";
+import { IdBadge } from "./id-badge";
 
 // Sample board. When it scrolls into view, "You" (the row with a gain) climbs one place,
 // passing the row listed after it; the CSS animates that swap. Rank numbers sit in their own
@@ -71,6 +73,14 @@ function Leaderboard() {
 export function Scoring() {
   return (
     <section className="section has-scene" id="scoring">
+      <IdBadge
+        side="right"
+        art={<StarArt />}
+        title={["Every PR", "counts"]}
+        sub="Merged pull requests earn points"
+        foot="Scoring"
+        label="Every pull request counts: merged pull requests earn points."
+      />
       <div className="aurora soft alt" aria-hidden="true" />
       <Ridge />
       <div className="wrap">
