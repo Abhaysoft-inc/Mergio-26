@@ -87,7 +87,7 @@ export default async function MentorPage({
                 >
                   <Icon name="repo" size={13} />
                   {project.name}
-                  <span className="font-mono text-[10px] tracking-wider text-(color:--dim) uppercase">
+                  <span className="kicker font-mono text-[10px] tracking-wider text-(color:--dim) uppercase">
                     {project.role === "ADMIN" ? "Admin" : "Mentor"}
                   </span>
                 </Link>

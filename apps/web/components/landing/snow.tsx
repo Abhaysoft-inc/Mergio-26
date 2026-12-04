@@ -51,6 +51,17 @@ const NIGHT: SnowConfig = {
   fadeBottom: 120,
 };
 
+// The signed-in app's night: a proper snowfall, denser and brighter than the landing sections.
+const APP: SnowConfig = {
+  spacing: 8,
+  max: 200,
+  size: [0.6, 2.6],
+  speed: [0.3, 0.95],
+  alpha: [0.3, 0.85],
+  fadeTop: 0,
+  fadeBottom: 40,
+};
+
 const between = ([lo, hi]: Range) => lo + Math.random() * (hi - lo);
 
 function SnowCanvas({ config, id }: { config: SnowConfig; id?: string }) {
@@ -165,6 +176,15 @@ export function NightSnow() {
   return (
     <div className="night-snow" aria-hidden="true">
       <SnowCanvas config={NIGHT} />
+    </div>
+  );
+}
+
+// Snowfall over the whole signed-in app (dark theme), sticky like the landing page's.
+export function AppSnow() {
+  return (
+    <div className="night-snow app-snow" aria-hidden="true">
+      <SnowCanvas config={APP} />
     </div>
   );
 }
