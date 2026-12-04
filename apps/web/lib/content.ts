@@ -39,8 +39,22 @@ export function accountLink(viewer: Viewer) {
   }
 }
 
-/** Flip to true when registration opens: the hero's "coming soon" badge and pill follow it. */
-export const registrationsOpen = false;
+// Season dates, at midnight IST. The hero, the call to action, the FAQ and the timeline follow
+// them, so the site switches on its own when registration opens and the season starts.
+const ist = (day: string) => new Date(`${day}T00:00:00+05:30`);
+
+export const seasonDates = {
+  /** Registration opens for contributors, maintainers and mentors. */
+  registrationsOpen: ist("2026-12-12"),
+  /** The contribution month: 1 February up to and including 1 March. */
+  contributionsStart: ist("2027-02-01"),
+  contributionsEnd: ist("2027-03-02"),
+};
+
+/** Whether registration has opened (12 December 2026, IST). */
+export function registrationsAreOpen(now = new Date()) {
+  return now >= seasonDates.registrationsOpen;
+}
 
 /** Every section on the landing page, in order (the footer lists them all). */
 export const sectionLinks = [
@@ -201,47 +215,72 @@ export const repoPreview = {
   }[],
 };
 
-// Add `when` (e.g. "Dec 1") once a date is fixed; until then the stage number is shown.
-// Mark the stage in progress with `active: true`; earlier stages render as done.
+// Each stage runs from `start` until `end` (exclusive; no end = still going). Its state follows
+// the date: done, active (several can run at once) or upcoming. `when` is the date shown.
 type Stage = {
   title: string;
   body: string;
   icon: IconName;
-  when?: string;
-  active?: boolean;
+  when: string;
+  start: Date;
+  end?: Date;
 };
+
+export type StageState = "done" | "active" | "upcoming";
+
+export function stageState(stage: Stage, now = new Date()): StageState {
+  if (now < stage.start) return "upcoming";
+  if (stage.end && now >= stage.end) return "done";
+  return "active";
+}
 
 export const timeline: Stage[] = [
   {
     title: "Planning",
     icon: "calendar",
     body: "Team, sponsors and platform setup.",
-    active: true,
+    when: "Until Dec 11",
+    start: ist("2026-11-01"),
+    end: seasonDates.registrationsOpen,
   },
   {
     title: "Call for projects",
     icon: "repo",
     body: "Maintainers submit their repositories.",
+    when: "Dec 12 – Jan 31",
+    start: seasonDates.registrationsOpen,
+    end: seasonDates.contributionsStart,
   },
   {
     title: "Registration",
     icon: "github",
-    body: "Sign-ups open for everyone.",
+    body: "Sign-ups open for contributors and maintainers.",
+    when: "Opens Dec 12",
+    start: seasonDates.registrationsOpen,
+    end: seasonDates.contributionsStart,
   },
   {
     title: "Onboarding",
     icon: "sprout",
     body: "Opening ceremony and Git sessions.",
+    when: "Feb 1",
+    start: seasonDates.contributionsStart,
+    end: ist("2027-02-02"),
   },
   {
     title: "Contribution month",
     icon: "merge",
     body: "Contribute and climb the leaderboard.",
+    when: "Feb 1 – Mar 1",
+    start: seasonDates.contributionsStart,
+    end: seasonDates.contributionsEnd,
   },
   {
     title: "Results",
     icon: "trophy",
     body: "Winners announced at the closing ceremony.",
+    when: "Early March",
+    start: seasonDates.contributionsEnd,
   },
 ];
 
@@ -302,7 +341,7 @@ export const faqs = [
   },
   {
     q: "When does Mergio start?",
-    a: "This winter. Exact dates will be announced on this website and our social media.",
+    a: "Registrations open on 12 December 2026 for contributors and maintainers. The contribution month runs from 1 February to 1 March 2027.",
   },
   {
     q: "Can I submit my own project?",

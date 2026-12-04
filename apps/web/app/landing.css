@@ -386,9 +386,6 @@ header.scrolled .pnav { background: rgba(16, 19, 26, .86); box-shadow: 0 14px 44
 .tl-date { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px dashed var(--panel-border-strong); border-radius: 999px; font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .tl-date.set { border-style: solid; border-color: rgba(var(--ice-rgb), .45); background: var(--ice-faint); color: var(--ice); }
 /* "Dates to be announced soon" badge under the heading */
-.tl-tba { width: max-content; max-width: 100%; margin: calc(20px - var(--head-gap)) auto 48px; display: flex; align-items: center; gap: 8px; padding: 7px 16px 7px 12px; border: 1px dashed rgba(var(--ice-rgb), .45); border-radius: 999px; background: var(--ice-faint); font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ice); }
-.tl-tba-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ice); animation: tba-pulse 2s ease-out infinite; }
-@keyframes tba-pulse { from { box-shadow: 0 0 0 0 rgba(var(--ice-rgb), .6); } to { box-shadow: 0 0 0 8px rgba(var(--ice-rgb), 0); } }
 .tl-now { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; background: var(--ice); color: var(--on-ice); font: 600 11px var(--sans); letter-spacing: .02em; box-shadow: 0 0 16px var(--ice-glow); }
 
 /* prizes: three award cards, each topped with a framed winter scene (art/awards.tsx). On desktop
@@ -745,7 +742,7 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .reveal { opacity: 1; transform: none; transition: none; }
-  .aurora, .stars .tw, .day-clouds svg, .soon, .crystal, .tl-step.active::after, .tl-step.active .tl-node::after, .tl-tba-dot { animation: none; }
+  .aurora, .stars .tw, .day-clouds svg, .soon, .crystal, .tl-step.active::after, .tl-step.active .tl-node::after { animation: none; }
   .tl-step { transition: none; }
   .tl:not(.in) .tl-step { opacity: 1; transform: none; }
   .award-scene::before, .award-scene::after, .swing, .bob, .aw-spark { animation: none; }
