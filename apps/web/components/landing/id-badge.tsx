@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Icon } from "./icon";
 
 /**
@@ -18,6 +18,7 @@ export function IdBadge({
   sub,
   foot,
   label,
+  layout = "side",
 }: {
   side: "left" | "right";
   /** "load": swings in from the top left once the page loads (the hero). "scroll": drops in from
@@ -30,6 +31,9 @@ export function IdBadge({
   foot: string;
   /** What a screen reader hears. */
   label: string;
+  /** "side": a portrait card hanging in the margin (wide screens). "inline": a compact landscape
+   * card that takes its own place in the page flow (the hero on phones and tablets). */
+  layout?: "side" | "inline";
 }) {
   const anchorRef = useRef<HTMLDivElement>(null);
   const rigRef = useRef<HTMLDivElement>(null);
@@ -163,6 +167,14 @@ export function IdBadge({
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
+      // On touch screens a drag would block scrolling, so a tap just sets it swinging.
+      if (event.pointerType === "touch") {
+        if (rig.dataset.state === "entering") return;
+        const box = card.getBoundingClientRect();
+        state.w += event.clientX < box.left + box.width / 2 ? -70 : 70;
+        wake();
+        return;
+      }
       // Grabbed mid-entrance: jump to the end of it and let the simulation carry on.
       if (rig.dataset.state === "entering") {
         for (const animation of rig.getAnimations({ subtree: true })) animation.finish();
@@ -221,10 +233,10 @@ export function IdBadge({
       card.removeEventListener("pointercancel", onPointerUp);
       card.removeEventListener("pointerenter", onPointerEnter);
     };
-  }, [side, trigger]);
+  }, [side, trigger, layout]);
 
   return (
-    <div className={`badge-anchor badge-${side} badge-${trigger}`} ref={anchorRef}>
+    <div className={`badge-anchor badge-${side} badge-${trigger} badge-${layout}`} ref={anchorRef}>
       <div className="badge-rig" ref={rigRef} data-state={trigger === "load" ? "entering" : "waiting"}>
         <div className="badge-breeze">
           <div className="badge-swing" ref={swingRef}>
@@ -235,23 +247,41 @@ export function IdBadge({
               <BadgeClip />
               <div className="badge-card" ref={cardRef} role="img" aria-label={label}>
                 <span className="badge-slot" aria-hidden="true" />
-                <div className="badge-brand" aria-hidden="true">
-                  <span className="badge-brand-mark">
-                    <Icon name="flake" size={12} />
-                  </span>
-                  mergio
-                </div>
-                <div className="badge-art" aria-hidden="true">
-                  {art}
-                </div>
-                <p className="badge-title" aria-hidden="true">
-                  {title[0]}
-                  <br />
-                  {title[1]}
-                </p>
-                <p className="badge-sub" aria-hidden="true">
-                  {sub}
-                </p>
+                {layout === "inline" ? (
+                  <div className="badge-row" aria-hidden="true">
+                    <div className="badge-art">{art}</div>
+                    <div className="badge-text">
+                      <div className="badge-brand">
+                        <span className="badge-brand-mark">
+                          <Icon name="flake" size={10} />
+                        </span>
+                        mergio
+                      </div>
+                      <p className="badge-title">{title.join(" ")}</p>
+                      <p className="badge-sub">{sub}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="badge-brand" aria-hidden="true">
+                      <span className="badge-brand-mark">
+                        <Icon name="flake" size={12} />
+                      </span>
+                      mergio
+                    </div>
+                    <div className="badge-art" aria-hidden="true">
+                      {art}
+                    </div>
+                    <p className="badge-title" aria-hidden="true">
+                      {title[0]}
+                      <br />
+                      {title[1]}
+                    </p>
+                    <p className="badge-sub" aria-hidden="true">
+                      {sub}
+                    </p>
+                  </>
+                )}
                 <div className="badge-foot" aria-hidden="true">
                   <span>{foot}</span>
                   <span className="badge-code" />
@@ -280,29 +310,31 @@ type State = {
 
 /** The lanyard's metal hardware: a D-ring, a swivel and a snap hook. */
 function BadgeClip() {
+  // Unique per badge: with two on a page, a shared id would point at the hidden one's gradient.
+  const metal = `badge-metal-${useId().replace(/:/g, "")}`;
   return (
     <svg className="badge-clip" viewBox="0 0 48 92" width="48" height="92" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id="badge-metal" x1="0" x2="1">
+        <linearGradient id={metal} x1="0" x2="1">
           <stop offset="0" stopColor="#2A2F38" />
-          <stop offset=".45" stopColor="#5A6170" />
+          <stop offset=".45" stopColor="#6A7282" />
           <stop offset="1" stopColor="#1C2027" />
         </linearGradient>
       </defs>
       {/* D-ring the strap loops through */}
-      <path d="M10 4 H38 L32 24 H16 Z" fill="none" stroke="url(#badge-metal)" strokeWidth="5" strokeLinejoin="round" />
+      <path d="M10 4 H38 L32 24 H16 Z" fill="none" stroke={`url(#${metal})`} strokeWidth="5" strokeLinejoin="round" />
       {/* swivel */}
-      <rect x="19" y="24" width="10" height="12" rx="3" fill="url(#badge-metal)" />
-      <rect x="16" y="35" width="16" height="5" rx="2.5" fill="url(#badge-metal)" />
+      <rect x="19" y="24" width="10" height="12" rx="3" fill={`url(#${metal})`} />
+      <rect x="16" y="35" width="16" height="5" rx="2.5" fill={`url(#${metal})`} />
       {/* snap hook */}
       <path
         d="M24 40 C 10 44 9 64 14 76 C 18 86 30 88 34 80 L 34 66"
         fill="none"
-        stroke="url(#badge-metal)"
+        stroke={`url(#${metal})`}
         strokeWidth="6"
         strokeLinecap="round"
       />
-      <path d="M24 40 C 33 44 36 52 34 62" fill="none" stroke="url(#badge-metal)" strokeWidth="4.5" strokeLinecap="round" />
+      <path d="M24 40 C 33 44 36 52 34 62" fill="none" stroke={`url(#${metal})`} strokeWidth="4.5" strokeLinecap="round" />
       <path d="M17 52 C 15 60 16 68 19 74" fill="none" stroke="rgba(255,255,255,.28)" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );

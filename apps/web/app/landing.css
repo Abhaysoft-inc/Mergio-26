@@ -882,7 +882,7 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
   .field-row { flex-direction: column; }
 }
 
-/* "Coming soon" lanyard badge in the hero (components/landing/coming-soon-badge.tsx). JS writes the
+/* Lanyard ID badges (components/landing/id-badge.tsx). JS writes the
    transforms; the starting one here keeps it off screen until then. The card uses the page's own
    frosted night glass (white frost in the day theme), so it reads as part of the scene. */
 /* The anchor sits on its section's top edge and clips anything above it, so a section's badge
@@ -890,12 +890,12 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .badge-anchor { position: absolute; top: 0; left: 0; right: 0; height: 0; z-index: 2; pointer-events: none; clip-path: inset(0 -100vw -3000px -100vw); }
 .badge-rig { position: absolute; top: -64px; width: 176px; pointer-events: auto; will-change: transform; }
 .badge-rig[data-state="waiting"] { visibility: hidden; }
-.badge-load .badge-rig { left: max(2%, calc(50% - 840px)); }
+.badge-side.badge-load .badge-rig { left: max(2%, calc(50% - 840px)); }
 /* The hero badge's entrance runs in CSS from the first paint: thrown in from the top left, it
    swings, the strap stretches and bounces, then it settles. Individual translate/rotate/scale
    properties, so they add to the transforms the script writes later. */
-.badge-load .badge-rig[data-state="entering"] { animation: badge-throw .95s cubic-bezier(.2, .7, .3, 1) .1s backwards; }
-.badge-load .badge-rig[data-state="entering"] .badge-swing { animation: badge-swing-in 5.4s .1s backwards; }
+.badge-side.badge-load .badge-rig[data-state="entering"] { animation: badge-throw .95s cubic-bezier(.2, .7, .3, 1) .1s backwards; }
+.badge-side.badge-load .badge-rig[data-state="entering"] .badge-swing { animation: badge-swing-in 5.4s .1s backwards; }
 .badge-load .badge-rig[data-state="entering"] .badge-strap { animation: badge-strap-bounce 1.5s .1s backwards; }
 .badge-load .badge-rig[data-state="entering"] .badge-hang { animation: badge-hang-bounce 1.5s .1s backwards; }
 @keyframes badge-throw { 0% { translate: -420px -560px; } 55% { translate: 6px 8px; } 78% { translate: -2px -3px; } 100% { translate: 0 0; } }
@@ -941,8 +941,37 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .badge-code { width: 44px; height: 11px; opacity: .8;
   background: repeating-linear-gradient(90deg, #BFE1FF 0 2px, transparent 2px 4px, #BFE1FF 4px 5px, transparent 5px 7px, #BFE1FF 7px 10px, transparent 10px 12px); }
 [data-theme="light"] .badge-card { box-shadow: 0 26px 44px -24px rgba(30, 50, 80, .45), 0 10px 20px -12px rgba(30, 50, 80, .3), inset 0 0 0 1px rgba(14, 23, 38, .08); }
-@media (max-width: 1320px) { .badge-load .badge-breeze { scale: .9; } }
-@media (max-width: 1180px) { .badge-load { display: none; } }
+@media (max-width: 1320px) { .badge-side.badge-load .badge-breeze { scale: .9; } }
+@media (max-width: 1180px) { .badge-side.badge-load { display: none; } }
+
+/* Phones and tablets: a compact landscape badge in the hero's flow, in place of the status pill.
+   It keeps its own height, so nothing moves while it drops in, and its strap runs up behind the
+   nav to the top of the screen. */
+.badge-inline { display: none; position: relative; inset: auto; width: 100%; height: 132px; margin-bottom: -6px; clip-path: none; }
+.badge-inline .badge-rig { top: -234px; left: calc(50% - 130px); width: 260px; }
+.badge-inline .badge-card { width: 260px; padding: 22px 14px 0; text-align: left; touch-action: pan-y; cursor: pointer; }
+.badge-row { display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: center; gap: 12px; }
+.badge-inline .badge-art svg { width: 70px; height: auto; margin: 0; }
+.badge-inline .badge-brand { margin-top: 0; font-size: 12px; gap: 5px; }
+.badge-inline .badge-brand-mark { width: 16px; height: 16px; border-radius: 5px; }
+.badge-inline .badge-title { margin-top: 5px; font-size: 23px; line-height: 1.05; white-space: nowrap; }
+.badge-inline .badge-sub { margin: 4px 0 0; font-size: 11px; }
+.badge-inline .badge-foot { margin-top: 12px; }
+.badge-inline .badge-rig[data-state="entering"] { animation: badge-drop .9s cubic-bezier(.2, .7, .3, 1) .1s backwards; }
+.badge-inline .badge-rig[data-state="entering"] .badge-swing { animation: badge-swing-small 3.8s .1s backwards; }
+@keyframes badge-drop { 0% { translate: 0 -380px; } 60% { translate: 0 10px; } 80% { translate: 0 -3px; } 100% { translate: 0 0; } }
+@keyframes badge-swing-small {
+  0% { rotate: -5deg; animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  22% { rotate: 8deg; animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  42% { rotate: -5deg; animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  62% { rotate: 2.8deg; animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  82% { rotate: -1.2deg; animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  100% { rotate: 0deg; }
+}
+@media (max-width: 1180px) {
+  .badge-inline { display: block; }
+  .hero .pill-has-badge { display: none; }
+}
 /* Section badges need the side margin: only on wide screens. */
 @media (max-width: 1479px) { .badge-scroll { display: none; } }
 @media (prefers-reduced-motion: reduce) { .badge-rig { transform: none; } .badge-rig, .badge-rig * { animation: none !important; } .badge-rig[data-state="idle"] .badge-breeze { animation: none; } }

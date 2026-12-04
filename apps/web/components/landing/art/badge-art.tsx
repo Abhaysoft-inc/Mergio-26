@@ -44,12 +44,14 @@ function Face({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
   );
 }
 
-/** Hero: a coder bundled up in a knitted monkey cap, mittened thumb up. */
-export function CoderArt() {
+/** Hero: a coder bundled up in a knitted monkey cap, mittened thumb up. `uid` keeps the clip-path
+ * id unique when the badge is on the page twice (wide screens and phones). */
+export function CoderArt({ uid = "a" }: { uid?: string }) {
+  const capId = `mascot-cap-${uid}`;
   return (
     <Art>
       <defs>
-        <clipPath id="mascot-cap">
+        <clipPath id={capId}>
           <path d="M28 104 C 18 72 26 30 70 24 C 114 30 122 72 112 104 C 100 113 40 113 28 104 Z" />
         </clipPath>
       </defs>
@@ -69,7 +71,7 @@ export function CoderArt() {
 
       {/* the monkey cap: one knitted piece over head, ears and neck */}
       <path fill="#D23C46" d="M28 104 C 18 72 26 30 70 24 C 114 30 122 72 112 104 C 100 113 40 113 28 104 Z" />
-      <g clipPath="url(#mascot-cap)" stroke="#B52F39" strokeWidth="1.6" opacity=".7">
+      <g clipPath={`url(#${capId})`} stroke="#B52F39" strokeWidth="1.6" opacity=".7">
         {Array.from({ length: 15 }, (_, i) => (
           <path key={i} d={`M${22 + i * 7} 18 v96`} />
         ))}
