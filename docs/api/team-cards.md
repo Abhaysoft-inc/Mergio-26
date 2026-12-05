@@ -64,6 +64,12 @@ name, login, role (gold) and team; "Building Mergio 2027 for students across Ind
 **Team ID** (four digits, fixed and unique per member, `((n × 6151 + 1777) mod 9000) + 1000` over
 join order) and **Member since**; a gold "ORGANIZER" band with the verification link and a barcode.
 
+**Organizer edition**: when the designation contains the word "Organizer" (or "Organiser"),
+e.g. "Organizer & Tech Lead" or "Co-Organizer", the card is drawn richer: a holographic foil frame
+and band instead of plain gold, a "★ ORGANIZER ★" ribbon, gold sparkles in the sky, a star seal
+instead of the check mark, corner brackets, a glowing name, "Leading Mergio 2027 for students
+across India", and an **Organizer ID** tile. Nothing else changes (same URL, same data).
+
 ## Server actions (no JSON API)
 
 | Action | Where | Auth | Does |
