@@ -141,47 +141,93 @@ export default async function RegisterPage({
     redirect("/dashboard");
   }
 
+  const firstName = user.name.split(" ")[0] || githubLogin || "there";
+  const adding = registrations.length > 0;
+
   return (
-    <section className="auth-card panel">
-      <div className="auth-user">
-        {/* eslint-disable-next-line @next/next/no-img-element -- remote GitHub avatar, no loader configured */}
-        {user.image && <img src={user.image} alt="" width={44} height={44} />}
-        <div>
-          <b>{user.name}</b>
-          <span>{githubLogin ? `@${githubLogin}` : user.email}</span>
+    <div className="reg">
+      <aside className="reg-intro">
+        <div className="reg-user">
+          {/* eslint-disable-next-line @next/next/no-img-element -- remote GitHub avatar, no loader configured */}
+          {user.image && <img src={user.image} alt="" width={48} height={48} />}
+          <div>
+            <b>{user.name}</b>
+            <span>{githubLogin ? `@${githubLogin}` : user.email}</span>
+          </div>
+          <form action={signOutAction}>
+            <button className="reg-signout" type="submit">
+              Sign out
+            </button>
+          </form>
         </div>
-        <form action={signOutAction}>
-          <button className="btn btn-ghost btn-sm" type="submit">
-            Sign out
-          </button>
-        </form>
-      </div>
-      <h1>
-        {registrations.length
-          ? "Add another role"
-          : "Complete your registration"}
-      </h1>
-      {registrations.length > 0 && (
+
+        <h1>
+          {adding ? (
+            "Add another role"
+          ) : (
+            <>
+              Welcome, {firstName}. <span>One last step.</span>
+            </>
+          )}
+        </h1>
         <p className="auth-lead">
-          <Link href="/dashboard" className="font-semibold text-(color:--ice) hover:underline">
+          {adding
+            ? "Pick the role you want to add. Your details are already filled in."
+            : "Tell us how you want to take part. It takes under a minute."}
+        </p>
+
+        <ol className="reg-steps" aria-label="Registration progress">
+          <li className="done">
+            <span className="reg-step-dot">
+              <Icon name="check" size={13} />
+            </span>
+            <span>
+              <b>Signed in with GitHub</b>
+              <small>Your merged pull requests will count automatically.</small>
+            </span>
+          </li>
+          <li className="current" aria-current="step">
+            <span className="reg-step-dot">2</span>
+            <span>
+              <b>{adding ? "Choose a new role" : "Your details"}</b>
+              <small>Role, college and how to reach you.</small>
+            </span>
+          </li>
+          <li>
+            <span className="reg-step-dot">3</span>
+            <span>
+              <b>Start contributing</b>
+              <small>
+                Contributors are in right away. Maintainer and mentor registrations are reviewed
+                by the team, and we email you the decision.
+              </small>
+            </span>
+          </li>
+        </ol>
+
+        {adding && (
+          <Link href="/dashboard" className="reg-back">
             ← Back to your dashboard
           </Link>
-        </p>
-      )}
-      <RegisterForm
-        defaults={{
-          college: profile?.college ?? "",
-          collegeId: profile?.collegeMatch === "USER" ? profile.collegeId : null,
-          graduationYear: profile ? String(profile.graduationYear) : "",
-          phone: profile?.phone ?? "",
-          discord: profile?.discord ?? "",
-          updatesOptIn: profile?.updatesOptIn ?? false,
-          repoUrl: invitation?.repoUrl ?? undefined,
-        }}
-        heldRoles={registrations.map((registration) => registration.role)}
-        preselect={preselect}
-        hasProfile={Boolean(profile)}
-      />
-    </section>
+        )}
+      </aside>
+
+      <section className="reg-card panel" aria-label="Registration form">
+        <RegisterForm
+          defaults={{
+            college: profile?.college ?? "",
+            collegeId: profile?.collegeMatch === "USER" ? profile.collegeId : null,
+            graduationYear: profile ? String(profile.graduationYear) : "",
+            phone: profile?.phone ?? "",
+            discord: profile?.discord ?? "",
+            updatesOptIn: profile?.updatesOptIn ?? false,
+            repoUrl: invitation?.repoUrl ?? undefined,
+          }}
+          heldRoles={registrations.map((registration) => registration.role)}
+          preselect={preselect}
+          hasProfile={Boolean(profile)}
+        />
+      </section>
+    </div>
   );
 }
