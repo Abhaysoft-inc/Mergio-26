@@ -43,6 +43,29 @@ const CHECK = `data:image/svg+xml;utf8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><path d="M12 25l8 8 16-18" fill="none" stroke="#0A0F1C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 )}`;
 
+// Organizer edition: for designations that include "Organizer" (e.g. "Organizer & Tech Lead").
+// Holographic foil, star seal and ribbon, sparkles, corner brackets.
+const HOLO_FOIL =
+  "linear-gradient(125deg, #C9972B 0%, #FFF1B8 14%, #9FE3FF 28%, #F5C6FF 42%, #FFE29A 56%, #FFFFFF 66%, #B8862B 80%, #F7E08A 100%)";
+const isOrganizer = (title: string) => /\borgani[sz]er\b/i.test(title);
+
+const STAR_PATH =
+  "M24 3l6.2 13.4 14.6 1.6-10.9 9.9 3.1 14.4L24 35l-13 7.3 3.1-14.4L3.2 18l14.6-1.6z";
+const STAR = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><path d="${STAR_PATH}" fill="#0A0F1C"/></svg>`,
+)}`;
+const STAR_DARK_SMALL = STAR;
+const SPARKLE = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M20 0C21.5 13 27 18.5 40 20 27 21.5 21.5 27 20 40 18.5 27 13 21.5 0 20 13 18.5 18.5 13 20 0Z" fill="#FFE9A8"/></svg>`,
+)}`;
+const SPARKLES: [number, number, number][] = [
+  [48, 150, 26],
+  [712, 200, 22],
+  [640, 40, 16],
+  [150, 300, 14],
+  [690, 330, 12],
+];
+
 const monthYear = (date: Date) =>
   date.toLocaleString("en-IN", {
     month: "short",
@@ -63,6 +86,8 @@ function Card({
 }) {
   const px = (n: number) => Math.round(n * k * 100) / 100;
   const avatar = avatarUrl(card.image);
+  const org = isOrganizer(card.title);
+  const foil = org ? HOLO_FOIL : GOLD_FOIL;
   const nameSize = card.name.length > 24 ? 44 : card.name.length > 16 ? 52 : 60;
 
   const tile = (label: string, value: string) => (
@@ -109,8 +134,8 @@ function Card({
         height: px(CARD_H),
         display: "flex",
         borderRadius: px(48),
-        padding: px(7),
-        backgroundImage: GOLD_FOIL,
+        padding: px(org ? 10 : 7),
+        backgroundImage: foil,
       }}
     >
       <div
@@ -122,6 +147,7 @@ function Card({
           borderRadius: px(42),
           overflow: "hidden",
           fontFamily: "Geist",
+          position: "relative",
           backgroundColor: NIGHT,
           backgroundImage:
             "radial-gradient(circle at 50% 70%, rgba(242,201,76,0.10), transparent 55%), linear-gradient(180deg, #0A0F1C 0%, #0D1426 100%)",
@@ -154,6 +180,17 @@ function Card({
               }}
             />
           ))}
+          {org &&
+            SPARKLES.map(([x, y, size], i) => (
+              <img
+                key={`sp${i}`}
+                src={SPARKLE}
+                width={px(size)}
+                height={px(size)}
+                style={{ position: "absolute", left: px(x), top: px(y) }}
+                alt=""
+              />
+            ))}
           <div
             style={{
               position: "absolute",
@@ -172,7 +209,7 @@ function Card({
               width: px(140),
               height: px(26),
               borderRadius: 999,
-              backgroundImage: GOLD_FOIL,
+              backgroundImage: foil,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -234,15 +271,34 @@ function Card({
               marginTop: px(16),
               padding: `${px(10)}px ${px(30)}px`,
               borderRadius: 999,
-              backgroundImage: GOLD_FOIL,
+              backgroundImage: foil,
               color: "#1A1305",
-              fontSize: px(20),
+              fontSize: px(org ? 22 : 20),
               fontWeight: 900,
               letterSpacing: px(7),
-              boxShadow: `0 ${px(8)}px ${px(24)}px rgba(242,201,76,0.35)`,
+              boxShadow: `0 ${px(8)}px ${px(24)}px rgba(242,201,76,${org ? 0.55 : 0.35})`,
+              display: "flex",
+              alignItems: "center",
+              gap: px(12),
             }}
           >
-            ORGANIZING TEAM
+            {org && (
+              <img
+                src={STAR_DARK_SMALL}
+                width={px(20)}
+                height={px(20)}
+                alt=""
+              />
+            )}
+            {org ? "ORGANIZER" : "ORGANIZING TEAM"}
+            {org && (
+              <img
+                src={STAR_DARK_SMALL}
+                width={px(20)}
+                height={px(20)}
+                alt=""
+              />
+            )}
           </div>
           <img
             src={MOUNTAINS}
@@ -268,7 +324,7 @@ function Card({
               height: px(250),
               borderRadius: 999,
               padding: px(8),
-              backgroundImage: GOLD_FOIL,
+              backgroundImage: foil,
               boxShadow: `0 0 ${px(50)}px rgba(242,201,76,0.35)`,
               display: "flex",
             }}
@@ -309,14 +365,19 @@ function Card({
               width: px(78),
               height: px(78),
               borderRadius: 999,
-              backgroundImage: GOLD_FOIL,
+              backgroundImage: foil,
               border: `${px(5)}px solid ${NIGHT}`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <img src={CHECK} width={px(40)} height={px(40)} alt="" />
+            <img
+              src={org ? STAR : CHECK}
+              width={px(org ? 44 : 40)}
+              height={px(org ? 44 : 40)}
+              alt=""
+            />
           </div>
         </div>
 
@@ -339,6 +400,9 @@ function Card({
               textAlign: "center",
               lineHeight: 1.08,
               letterSpacing: px(-1.5),
+              textShadow: org
+                ? `0 0 ${px(28)}px rgba(242,201,76,0.55)`
+                : "none",
             }}
           >
             {card.name}
@@ -354,9 +418,9 @@ function Card({
           <div
             style={{
               marginTop: px(18),
-              fontSize: px(34),
+              fontSize: px(org ? 38 : 34),
               fontWeight: 900,
-              color: GOLD,
+              color: org ? "#FFD966" : GOLD,
               letterSpacing: px(0.5),
               textAlign: "center",
             }}
@@ -405,7 +469,7 @@ function Card({
               <div
                 style={{ fontSize: px(22), fontWeight: 700, color: "#C5CEDE" }}
               >
-                Building Mergio 2027 for
+                {org ? "Leading Mergio 2027 for" : "Building Mergio 2027 for"}
               </div>
               <div
                 style={{ fontSize: px(22), fontWeight: 700, color: "#F7E08A" }}
@@ -431,7 +495,7 @@ function Card({
               marginBottom: px(32),
             }}
           >
-            {tile("TEAM ID", `#${card.number}`)}
+            {tile(org ? "ORGANIZER ID" : "TEAM ID", `#${card.number}`)}
             {tile("MEMBER SINCE", monthYear(card.since))}
           </div>
         </div>
@@ -443,7 +507,7 @@ function Card({
             display: "flex",
             alignItems: "center",
             padding: `0 ${px(40)}px`,
-            backgroundImage: GOLD_FOIL,
+            backgroundImage: foil,
             position: "relative",
           }}
         >
@@ -461,6 +525,8 @@ function Card({
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div
               style={{
+                display: "flex",
+                alignItems: "center",
                 fontSize: px(38),
                 fontWeight: 900,
                 color: "#1A1305",
@@ -468,6 +534,15 @@ function Card({
                 lineHeight: 1,
               }}
             >
+              {org && (
+                <img
+                  src={STAR}
+                  width={px(34)}
+                  height={px(34)}
+                  style={{ marginRight: px(12) }}
+                  alt=""
+                />
+              )}
               ORGANIZER
             </div>
             <div
@@ -503,6 +578,24 @@ function Card({
             ))}
           </div>
         </div>
+        {org &&
+          (["left", "right"] as const).map((side) => (
+            // gold corner brackets at the top of the card
+            <div
+              key={side}
+              style={{
+                position: "absolute",
+                top: px(18),
+                [side]: px(18),
+                width: px(46),
+                height: px(46),
+                borderTop: `${px(4)}px solid #FFE29A`,
+                ...(side === "left"
+                  ? { borderLeft: `${px(4)}px solid #FFE29A` }
+                  : { borderRight: `${px(4)}px solid #FFE29A` }),
+              }}
+            />
+          ))}
       </div>
     </div>
   );
