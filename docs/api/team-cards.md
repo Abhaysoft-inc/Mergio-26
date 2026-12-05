@@ -6,14 +6,31 @@ code adds its holder to the team with the role written on it.
 
 | Who | Where | What |
 | --- | --- | --- |
-| Organizers | Console → **Organizing Team** (`apps/super-admin/app/team`) | Create codes (role, optional team, how many, uses each, optional expiry), see who used which code, revoke codes, remove members. Every change is in the audit log. |
-| Helpers | `mergio.in/team/join` (sign-in required) | Enter a code: they become a team member and land on their card. Entering another code later updates their role. |
+| Organizers | Console → **Organizing Team** (`apps/super-admin/app/team`) | **Invite by email** (below), or create codes to hand out yourself (role, optional team, how many, uses each, optional expiry). See who was sent and who used which code (Invited → Claimed), resend, revoke codes, remove members. Every change is in the audit log. |
+| Helpers | `mergio.in/team/join` (sign-in required; `?code=` fills the code in) | Enter a code: they become a team member and land on their card. Entering another code later updates their role. |
 | Anyone | `mergio.in/team/{login}` | Public proof: the card, "Verified organizing team member", role, team and joined date, with Download and Share. Its Open Graph tags use the `?variant=og` image. |
 | Members | Dashboard → "Organizing team card" | Their card with Download and a link to the public page (also shown to members who aren't registered participants). |
 
-Data: `TeamCode` and `TeamMember` (`packages/db/prisma/schema.prisma`, migration `*_team_cards`).
+Data: `TeamCode` and `TeamMember` (`packages/db/prisma/schema.prisma`, migrations `*_team_cards`
+and `*_team_code_invites`).
 Code: `apps/web/lib/team-card.ts`, `apps/web/app/team/`, `apps/web/app/api/v1/team-cards/[login]/route.tsx`,
-`apps/super-admin/app/team/`, `apps/super-admin/lib/team-codes.ts`.
+`apps/super-admin/app/team/`, `apps/super-admin/lib/team-codes.ts`, `apps/super-admin/lib/team-invites.ts`,
+template `team.invitation` in `packages/email/src/templates.ts`.
+
+## Invite by email
+
+Paste one person per line: `email, name, designation, team` (only the email is required; a
+missing designation or team uses the defaults in the form). Each person gets their **own
+single-use code** (`TeamCode` with `email`, `name`, `sentAt`, `sentCount`) and the
+**`team.invitation`** email: their name, designation and team, the code, and a **Get my ID card**
+button to `mergio.in/team/join?code=…`, which fills the code in (it survives the GitHub sign-in
+redirect). The email text is editable under Emails → Templates ("Organizing team ID card").
+
+- Skipped: people already on the team (matched by account email), and people with an unused,
+  active code (use **Resend**, which emails the same code again and counts `sentCount`).
+- Up to 200 people at a time. Emails are transactional and go through the outbox like every
+  other email: without `RESEND_API_KEY` they wait in Emails → Outbox (the page says so).
+- Codes table: emailed codes show the recipient and read **Invited**, then **Claimed**.
 
 ## Codes
 
@@ -53,5 +70,7 @@ join order) and **Member since**; a gold "ORGANIZER" band with the verification 
 | --- | --- | --- | --- |
 | `joinTeamAction(code)` | `apps/web/app/team/join/actions.ts` | signed in | Claims the code (rules above), then redirects to `/team/{login}?joined=1`. |
 | `createTeamCodesAction(title, team?, count 1–50, maxUses 1–500, expiresInDays 0–365?)` | `apps/super-admin/app/team/actions.ts` | admin | Creates the codes and returns them to show and copy. |
+| `inviteTeamAction(people, defaultTitle?, defaultTeam?, expiresInDays?)` | same | admin | One code and one `team.invitation` email per person; returns who was invited and who was skipped (and why). |
+| `resendTeamInviteAction(id)` | same | admin | Emails an unused, active emailed code again. |
 | `revokeTeamCodeAction(id)` | same | admin | Sets `revokedAt`. |
 | `removeTeamMemberAction(id)` | same | admin | Deletes the `TeamMember`. |

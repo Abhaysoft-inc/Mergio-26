@@ -6,6 +6,12 @@ import { z } from "zod";
 import { writeAuditLog } from "@/lib/audit";
 import { requireAdmin } from "@/lib/dal";
 import { newTeamCode } from "@/lib/team-codes";
+import {
+  inviteTeamMembers,
+  parseTeamInviteLines,
+  resendTeamInvite,
+  type TeamInviteSummary,
+} from "@/lib/team-invites";
 
 export type CreateCodesState = {
   error?: string;
@@ -129,4 +135,79 @@ export async function removeTeamMemberAction(id: string): Promise<ActionState> {
   });
   revalidatePath("/team");
   return { done: "Removed from the team." };
+}
+
+// ------------------------------------------------------------ invite by email
+
+export type InviteTeamState = { error?: string; summary?: TeamInviteSummary };
+
+const inviteDefaults = z.object({
+  defaultTitle: z
+    .string()
+    .trim()
+    .max(40, "Keep the designation under 40 characters.")
+    .optional(),
+  defaultTeam: z
+    .string()
+    .trim()
+    .max(30, "Keep the team under 30 characters.")
+    .optional(),
+  expiresInDays: z.coerce.number().int().min(0).max(365).optional(),
+});
+
+/** Creates a personal single-use code for each person and emails it to them. */
+export async function inviteTeamAction(
+  _prev: InviteTeamState,
+  formData: FormData,
+): Promise<InviteTeamState> {
+  const admin = await requireAdmin();
+  const { lines, errors } = parseTeamInviteLines(
+    formData.get("people")?.toString() ?? "",
+  );
+  if (errors.length) return { error: errors.join(" ") };
+  if (lines.length === 0) return { error: "Add at least one email address." };
+  if (lines.length > 200)
+    return { error: "Invite at most 200 people at a time." };
+  const parsed = inviteDefaults.safeParse({
+    defaultTitle: formData.get("defaultTitle") || undefined,
+    defaultTeam: formData.get("defaultTeam") || undefined,
+    expiresInDays: formData.get("expiresInDays") || undefined,
+  });
+  if (!parsed.success)
+    return { error: parsed.error.issues[0]?.message ?? "Check the form." };
+  const { defaultTitle, defaultTeam, expiresInDays } = parsed.data;
+
+  const summary = await inviteTeamMembers(admin, {
+    lines,
+    defaultTitle: defaultTitle || null,
+    defaultTeam: defaultTeam || null,
+    expiresAt: expiresInDays
+      ? new Date(Date.now() + expiresInDays * 86_400_000)
+      : null,
+  });
+  if (summary.invited.length) {
+    await writeAuditLog({
+      actorId: admin.id,
+      action: "team_code.invite",
+      entity: "TeamCode",
+      entityId: "batch",
+      after: { invited: summary.invited },
+    });
+  }
+  revalidatePath("/team");
+  return { summary };
+}
+
+export async function resendTeamInviteAction(id: string): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const error = await resendTeamInvite(admin, id);
+  if (error) return { error };
+  await writeAuditLog({
+    actorId: admin.id,
+    action: "team_code.resend",
+    entity: "TeamCode",
+    entityId: id,
+  });
+  revalidatePath("/team");
+  return { done: "Sent again." };
 }

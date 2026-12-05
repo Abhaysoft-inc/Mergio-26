@@ -460,6 +460,41 @@ A quick reminder: we'd love to have {{#repoUrl}}**{{repoUrl}}**{{/repoUrl}}{{^re
 
 ${SIGN_OFF}`,
   },
+  // ------------------------------------------------------------ organizing team
+  {
+    key: "team.invitation",
+    name: "Organizing team ID card",
+    description: "An organizer emails a team member their personal code for the Organizing Team ID card.",
+    category: "team",
+    kind: "TRANSACTIONAL",
+    variables: [
+      { name: "firstName", description: "Their first name, or \"there\"", sample: "Asha" },
+      { name: "siteUrl", description: "Mergio's address", sample: "https://mergio.in" },
+      { name: "inviterName", description: "The organizer who sent it", sample: "Rajkumar" },
+      { name: "title", description: "Their designation, shown on the card", sample: "Tech Lead" },
+      { name: "team", description: "Their team, if given", sample: "Tech" },
+      { name: "code", description: "Their personal single-use code", sample: "MRG-7KQ4-X9PD" },
+      { name: "joinUrl", description: "Link to claim the card, with the code filled in", sample: "https://mergio.in/team/join?code=MRG-7KQ4-X9PD" },
+    ],
+    subject: "Your Mergio 2027 Organizing Team ID card",
+    body: `Hi {{firstName}},
+
+Thank you for being part of the team behind **Mergio 2027**! {{inviterName}} added you to the organizing team as **{{title}}**{{#team}} in the **{{team}}** team{{/team}}.
+
+You get an official **Organizing Team ID card**, verified on mergio.in, as proof that you helped organize Mergio.
+
+[[Get my ID card|{{joinUrl}}]]
+
+Your personal code: **{{code}}**
+
+- Click the button above (or open [{{siteUrl}}/team/join]({{siteUrl}}/team/join))
+- Sign in with GitHub
+- Your code is already filled in: click "Get my team card"
+
+Then download your card and share your verification link on LinkedIn. The code works once, so please keep it to yourself.
+
+${SIGN_OFF}`,
+  },
 ];
 
 export const TEMPLATE_KEYS = TEMPLATES.map((template) => template.key);

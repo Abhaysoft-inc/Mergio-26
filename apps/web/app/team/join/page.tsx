@@ -10,8 +10,20 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function JoinTeamPage() {
-  const user = await requireUser("/team/join");
+export default async function JoinTeamPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ code?: string | string[] }>;
+}) {
+  // The invitation email links here with ?code=…; it survives the sign-in redirect and fills the form.
+  const raw = (await searchParams).code;
+  const code =
+    (Array.isArray(raw) ? raw[0] : raw)
+      ?.replace(/[^A-Za-z0-9-]/g, "")
+      .slice(0, 20) ?? "";
+  const user = await requireUser(
+    code ? `/team/join?code=${encodeURIComponent(code)}` : "/team/join",
+  );
   const member = await prisma.teamMember.findUnique({
     where: { userId: user.id },
     select: { title: true },
@@ -41,7 +53,7 @@ export default async function JoinTeamPage() {
             . A new code updates your role.
           </p>
         )}
-        <JoinTeamForm />
+        <JoinTeamForm defaultCode={code} />
       </section>
     </SkyShell>
   );
