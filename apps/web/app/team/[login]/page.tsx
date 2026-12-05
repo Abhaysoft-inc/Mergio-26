@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyLinkButton } from "@/components/dashboard/copy-link-button";
 import { SkyShell } from "@/components/site/sky-shell";
+import { getSession } from "@/lib/dal";
 import { siteUrl } from "@/lib/email";
 import {
   getTeamCard,
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description =
     "Verified member of the team organizing Mergio 2027, a free open-source program for students.";
   const image = {
-    url: `${siteUrl()}${teamCardImagePath(card.login)}?variant=og`,
+    url: `${siteUrl()}${teamCardImagePath(card.login, card.version)}&variant=og`,
     width: 1200,
     height: 630,
     alt: `${card.name}'s Mergio organizing team card`,
@@ -60,11 +61,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function TeamCardPage({ params, searchParams }: Props) {
   const [{ login }, { joined }] = await Promise.all([params, searchParams]);
-  const card = await getTeamCard(login);
+  const [card, session] = await Promise.all([getTeamCard(login), getSession()]);
   if (!card) notFound();
+  const isOwner =
+    session?.user.githubLogin?.toLowerCase() === card.login.toLowerCase();
 
   const pageUrl = teamCardPageUrl(card.login);
-  const image = teamCardImagePath(card.login);
+  const image = teamCardImagePath(card.login, card.version);
   const shareText = `Proud to be on the organizing team of Mergio 2027 as ${card.title}! #Mergio #OpenSource`;
 
   return (
@@ -103,7 +106,7 @@ export default async function TeamCardPage({ params, searchParams }: Props) {
             <div className="mt-6 flex flex-wrap gap-2">
               <a
                 className="btn btn-primary btn-sm"
-                href={`${image}?download=1`}
+                href={`${image}&download=1`}
                 download
               >
                 Download card
@@ -125,6 +128,11 @@ export default async function TeamCardPage({ params, searchParams }: Props) {
                 Share on X
               </a>
               <CopyLinkButton url={pageUrl} />
+              {isOwner && (
+                <Link className="btn btn-ghost btn-sm" href="/card-photo">
+                  Change card photo
+                </Link>
+              )}
             </div>
             <p className="mt-6 text-sm text-(color:--dim)">
               Team ID #{card.number} ·{" "}

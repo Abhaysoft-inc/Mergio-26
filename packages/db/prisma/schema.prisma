@@ -82,6 +82,7 @@ model User {
   projectFollows          ProjectFollow[]
   teamCodesCreated        TeamCode[]               @relation("TeamCodeCreator")
   teamMember              TeamMember?
+  cardPhoto               CardPhoto?
 }
 
 model Session {
@@ -1273,4 +1274,16 @@ model TeamMember {
 
   @@index([codeId])
   @@index([createdAt])
+}
+
+/// The photo someone chose for their ID cards (participant and organizing team) instead of their
+/// GitHub avatar, or their choice to show initials. Only ever rendered inside the card images.
+model CardPhoto {
+  userId    String   @id
+  /// Square JPEG (512×512), cropped in the browser. Null when `initials` is chosen.
+  data      Bytes?
+  initials  Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

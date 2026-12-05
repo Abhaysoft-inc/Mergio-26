@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma, type Role } from "@repo/db";
+import { cardImage, cardPhotoSelect } from "./card-photo";
 import { siteUrl } from "./email";
 
 // Mergio ID cards: a shareable card for every registered participant (/id/{login}, image at
@@ -17,6 +18,8 @@ export type IdCard = {
   name: string;
   login: string;
   image: string | null;
+  /** Changes when the card photo changes; added to image URLs so caches refresh. */
+  version: string;
   roles: string[];
   college: string | null;
   /** Four-digit participant ID, e.g. "4821": looks random, but is fixed and unique per person. */
@@ -29,24 +32,35 @@ export type IdCard = {
 export async function getIdCard(login: string): Promise<IdCard | null> {
   if (!/^[A-Za-z0-9-]{1,39}$/.test(login)) return null;
   const user = await prisma.user.findFirst({
-    where: { githubLogin: { equals: login, mode: "insensitive" }, bannedAt: null },
+    where: {
+      githubLogin: { equals: login, mode: "insensitive" },
+      bannedAt: null,
+    },
     select: {
       name: true,
       githubLogin: true,
       image: true,
+      cardPhoto: cardPhotoSelect,
       registrations: { where: { status: "APPROVED" }, select: { role: true } },
-      profile: { select: { createdAt: true, collegeRecord: { select: { name: true } } } },
+      profile: {
+        select: { createdAt: true, collegeRecord: { select: { name: true } } },
+      },
     },
   });
-  if (!user?.githubLogin || !user.profile || user.registrations.length === 0) return null;
+  if (!user?.githubLogin || !user.profile || user.registrations.length === 0)
+    return null;
 
-  const position = await prisma.profile.count({ where: { createdAt: { lte: user.profile.createdAt } } });
-  const approved = ROLE_ORDER.filter((role) => user.registrations.some((r) => r.role === role));
+  const position = await prisma.profile.count({
+    where: { createdAt: { lte: user.profile.createdAt } },
+  });
+  const approved = ROLE_ORDER.filter((role) =>
+    user.registrations.some((r) => r.role === role),
+  );
   const roles = approved.map((role) => ROLE_LABEL[role]);
   return {
     name: user.name,
     login: user.githubLogin,
-    image: user.image,
+    ...cardImage(user.image, user.cardPhoto),
     roles,
     college: user.profile.collegeRecord?.name ?? null,
     number: participantNumber(position),
@@ -63,5 +77,8 @@ export function participantNumber(position: number) {
   return String(((position * 7919 + 4243) % 9000) + 1000);
 }
 
-export const idCardPageUrl = (login: string) => `${siteUrl()}/id/${encodeURIComponent(login)}`;
-export const idCardImagePath = (login: string) => `/api/v1/id-cards/${encodeURIComponent(login)}`;
+export const idCardPageUrl = (login: string) =>
+  `${siteUrl()}/id/${encodeURIComponent(login)}`;
+/** The card image, versioned by the photo so caches refresh; add more parameters with "&". */
+export const idCardImagePath = (login: string, version: string) =>
+  `/api/v1/id-cards/${encodeURIComponent(login)}?v=${version}`;
