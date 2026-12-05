@@ -74,3 +74,6 @@ join order) and **Member since**; a gold "ORGANIZER" band with the verification 
 | `resendTeamInviteAction(id)` | same | admin | Emails an unused, active emailed code again. |
 | `revokeTeamCodeAction(id)` | same | admin | Sets `revokedAt`. |
 | `removeTeamMemberAction(id)` | same | admin | Deletes the `TeamMember`. |
+
+**Photo**: the GitHub avatar by default; people can upload their own or use initials at
+`/card-photo` (see `card-photos.md`). Image URLs carry `?v=` so caches refresh when it changes.

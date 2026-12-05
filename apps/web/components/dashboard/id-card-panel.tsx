@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Section } from "@/components/app/ui";
 import { getIdCard, idCardImagePath, idCardPageUrl } from "@/lib/id-card";
 import { CopyLinkButton } from "./copy-link-button";
@@ -9,7 +10,7 @@ export async function IdCardPanel({ login }: { login: string | null }) {
   if (!card) return null;
 
   const pageUrl = idCardPageUrl(card.login);
-  const image = idCardImagePath(card.login);
+  const image = idCardImagePath(card.login, card.version);
   const shareText =
     "I'm taking part in Mergio, a month-long open-source program for students! #Mergio #OpenSource";
   const linkedIn = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(pageUrl)}`;
@@ -43,7 +44,7 @@ export async function IdCardPanel({ login }: { login: string | null }) {
           <div className="mt-4 flex flex-wrap gap-2">
             <a
               className="btn btn-primary btn-sm"
-              href={`${image}?download=1`}
+              href={`${image}&download=1`}
               download
             >
               Download
@@ -65,6 +66,9 @@ export async function IdCardPanel({ login }: { login: string | null }) {
               Share on X
             </a>
             <CopyLinkButton url={pageUrl} />
+            <Link className="btn btn-ghost btn-sm" href="/card-photo">
+              Change photo
+            </Link>
           </div>
         </div>
       </div>

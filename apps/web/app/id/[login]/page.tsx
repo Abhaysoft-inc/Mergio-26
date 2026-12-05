@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SkyShell } from "@/components/site/sky-shell";
 import { registrationsAreOpen } from "@/lib/content";
+import { getSession } from "@/lib/dal";
 import { siteUrl } from "@/lib/email";
 import { getIdCard, idCardImagePath } from "@/lib/id-card";
 
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     "A free, month-long open-source program for students. Contributions run 1 February – 1 March 2027.";
   // The link preview uses the wide version (1200×630), the size LinkedIn and X expect.
   const image = {
-    url: `${siteUrl()}${idCardImagePath(card.login)}?variant=og`,
+    url: `${siteUrl()}${idCardImagePath(card.login, card.version)}&variant=og`,
     width: 1200,
     height: 630,
     alt: `${card.name}'s Mergio ID card`,
@@ -46,8 +47,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function IdCardPage({ params }: Props) {
   const { login } = await params;
-  const card = await getIdCard(login);
+  const [card, session] = await Promise.all([getIdCard(login), getSession()]);
   if (!card) notFound();
+  const isOwner =
+    session?.user.githubLogin?.toLowerCase() === card.login.toLowerCase();
 
   return (
     <SkyShell wide>
@@ -55,7 +58,7 @@ export default async function IdCardPage({ params }: Props) {
         <div className="grid items-center gap-8 sm:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
           {/* eslint-disable-next-line @next/next/no-img-element -- generated PNG, already 800×1240 */}
           <img
-            src={idCardImagePath(card.login)}
+            src={idCardImagePath(card.login, card.version)}
             alt={`${card.name}'s Mergio ID card`}
             width={800}
             height={1240}
@@ -80,6 +83,11 @@ export default async function IdCardPage({ params }: Props) {
               >
                 See {card.name.split(" ")[0]}&apos;s profile
               </Link>
+              {isOwner && (
+                <Link className="btn btn-ghost" href="/card-photo">
+                  Change card photo
+                </Link>
+              )}
             </div>
           </div>
         </div>

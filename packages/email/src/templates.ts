@@ -493,6 +493,8 @@ Your personal code: **{{code}}**
 
 Then download your card and share your verification link on LinkedIn. The code works once, so please keep it to yourself.
 
+No profile picture on GitHub? Add your own photo (or use your initials) at [{{siteUrl}}/card-photo]({{siteUrl}}/card-photo).
+
 ${SIGN_OFF}`,
   },
 ];
