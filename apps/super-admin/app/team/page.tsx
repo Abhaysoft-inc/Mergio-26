@@ -1,11 +1,17 @@
 import { prisma } from "@repo/db";
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/dal";
+import { emailConfigured } from "@repo/email/server";
 import { formatDate } from "@/lib/format";
 import { teamCodeStatus, type TeamCodeStatus } from "@/lib/team-codes";
 import { ActionButton } from "../emails/action-button";
-import { removeTeamMemberAction, revokeTeamCodeAction } from "./actions";
+import {
+  removeTeamMemberAction,
+  resendTeamInviteAction,
+  revokeTeamCodeAction,
+} from "./actions";
 import { CreateCodesForm } from "./create-codes-form";
+import { TeamInviteForm } from "./invite-form";
 
 export const metadata: Metadata = { title: "Organizing team" };
 
@@ -53,7 +59,27 @@ export default async function TeamPage() {
       </p>
 
       <section className="panel mt-6 p-6">
+        <h2 className="m-0 text-lg font-semibold">Invite by email</h2>
+        <p className="m-0 mt-1 text-sm text-(color:--muted)">
+          Each person gets their own single-use code in an email with their
+          designation and team, and a button that opens the claim page with the
+          code filled in. The email text is the &ldquo;Organizing team ID
+          card&rdquo; template under Emails → Templates.
+        </p>
+        {!emailConfigured() && (
+          <p className="form-alert mt-3" role="status">
+            Email isn&apos;t set up on this server yet (no RESEND_API_KEY):
+            invitations wait in Emails → Outbox and go out once it is.
+          </p>
+        )}
+        <TeamInviteForm />
+      </section>
+
+      <section className="panel mt-6 p-6">
         <h2 className="m-0 text-lg font-semibold">Create codes</h2>
+        <p className="m-0 mt-1 text-sm text-(color:--muted)">
+          Codes to hand out yourself (chat, in person), without an email.
+        </p>
         <CreateCodesForm webUrl={WEB_URL} />
       </section>
 
@@ -132,6 +158,7 @@ export default async function TeamPage() {
                 <tr>
                   <th className="py-2 pr-4 font-medium">Code</th>
                   <th className="py-2 pr-4 font-medium">Role</th>
+                  <th className="py-2 pr-4 font-medium">Sent to</th>
                   <th className="py-2 pr-4 font-medium">Used</th>
                   <th className="py-2 pr-4 font-medium">Status</th>
                   <th className="py-2 pr-4 font-medium">Created</th>
@@ -142,6 +169,13 @@ export default async function TeamPage() {
                 {codes.map((c) => {
                   const status = teamCodeStatus(c, now);
                   const style = STATUS_STYLE[status];
+                  // Emailed codes read as an invitation: invited, then claimed.
+                  const label =
+                    c.email && status === "active"
+                      ? "Invited"
+                      : c.email && status === "used"
+                        ? "Claimed"
+                        : style.label;
                   return (
                     <tr
                       key={c.id}
@@ -160,6 +194,24 @@ export default async function TeamPage() {
                         )}
                       </td>
                       <td className="py-2.5 pr-4">
+                        {c.email ? (
+                          <>
+                            {c.name ? `${c.name} · ` : ""}
+                            <span className="text-(color:--muted)">
+                              {c.email}
+                            </span>
+                            {c.sentAt && (
+                              <div className="text-xs text-(color:--dim)">
+                                emailed {formatDate(c.sentAt)}
+                                {c.sentCount > 1 ? ` · ${c.sentCount}×` : ""}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-(color:--dim)">—</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-4">
                         {c.uses}/{c.maxUses}
                         {c.members.length > 0 && (
                           <div className="text-xs text-(color:--dim)">
@@ -175,7 +227,7 @@ export default async function TeamPage() {
                         )}
                       </td>
                       <td className={`py-2.5 pr-4 font-medium ${style.color}`}>
-                        {style.label}
+                        {label}
                         {c.expiresAt && status === "active" && (
                           <div className="text-xs font-normal text-(color:--dim)">
                             until {formatDate(c.expiresAt)}
@@ -187,6 +239,12 @@ export default async function TeamPage() {
                         {c.createdBy ? ` · ${c.createdBy.name}` : ""}
                       </td>
                       <td className="py-2.5 text-right">
+                        {status === "active" && c.email && (
+                          <ActionButton
+                            action={resendTeamInviteAction.bind(null, c.id)}
+                            label="Resend"
+                          />
+                        )}{" "}
                         {status === "active" && (
                           <ActionButton
                             action={revokeTeamCodeAction.bind(null, c.id)}

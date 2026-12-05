@@ -1245,11 +1245,17 @@ model TeamCode {
   revokedAt   DateTime?
   createdById String?
   createdAt   DateTime  @default(now())
+  /// Set when the code was emailed to one person (console → Invite by email).
+  email       String?
+  name        String?
+  sentAt      DateTime?
+  sentCount   Int       @default(0)
 
   createdBy User?        @relation("TeamCodeCreator", fields: [createdById], references: [id], onDelete: SetNull)
   members   TeamMember[]
 
   @@index([createdAt])
+  @@index([email])
 }
 
 /// One per person. Claiming another code updates their title and team.
