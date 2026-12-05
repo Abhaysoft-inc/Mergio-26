@@ -106,11 +106,11 @@ function blocksToHtml(source: string) {
       const lines = block.split("\n").map((line) => line.trim());
       const button = block.match(BUTTON);
       if (button) {
-        return `<p style="margin:0 0 20px"><a href="${escapeHtml(button[2]!.trim())}" style="display:inline-block;padding:11px 18px;border-radius:8px;background:#0e1726;color:#ffffff;text-decoration:none;font-weight:600">${escapeHtml(button[1]!.trim())}</a></p>`;
+        return `<p style="margin:4px 0 22px"><a href="${escapeHtml(button[2]!.trim())}" style="display:inline-block;padding:13px 24px;border-radius:10px;background:#2556c4;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px">${escapeHtml(button[1]!.trim())}</a></p>`;
       }
       if (lines.every((line) => line.startsWith(">"))) {
         const inner = lines.map((line) => inlineHtml(escapeHtml(line.replace(/^>\s?/, "")))).join("<br>");
-        return `<blockquote style="margin:0 0 16px;padding:10px 14px;border-left:3px solid #8ccbff;background:#f4f8fc;color:#0e1726">${inner}</blockquote>`;
+        return `<blockquote style="margin:0 0 16px;padding:10px 14px;border-left:3px solid #8ccbff;background:#f4f8fc;color:#14213d;border-radius:0 8px 8px 0">${inner}</blockquote>`;
       }
       if (lines.every((line) => /^[-*]\s+/.test(line))) {
         const items = lines
@@ -141,26 +141,59 @@ function blocksToText(source: string) {
     .trim();
 }
 
+// Logos are hosted images (Gmail blocks embedded ones): apps/web/public/email, always from the
+// live site so emails sent from anywhere show them.
+const EMAIL_ASSETS = "https://mergio.in/email";
+const FONT = "font-family:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif";
+
 function layout(content: string, options: RenderOptions) {
   const footer = [
     options.footerNote ? escapeHtml(options.footerNote) : null,
     options.unsubscribeUrl
-      ? `<a href="${escapeHtml(options.unsubscribeUrl)}" style="color:#5d6a7c">Unsubscribe</a> from these emails.`
+      ? `<a href="${escapeHtml(options.unsubscribeUrl)}" style="color:#5d6a7c;text-decoration:underline">Unsubscribe</a> from these emails.`
       : null,
   ]
     .filter(Boolean)
     .join("<br>");
+  // Tables and inline styles only: email clients ignore most CSS. Colours have bgcolor fallbacks
+  // for clients that drop gradients.
   return [
-    `<!doctype html><html><body style="margin:0;padding:0;background:#f4f8fc">`,
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f8fc;padding:24px 12px">`,
+    `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">`,
+    // On phones the header keeps just Mergio (the GDG logo is also in the footer).
+    `<style>@media only screen and (max-width:480px){ .m-hide{display:none!important;width:0!important;max-height:0!important;overflow:hidden!important}.m-pad{padding-left:20px!important;padding-right:20px!important} }</style></head>`,
+    `<body style="margin:0;padding:0;background:#eef3fa">`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef3fa" style="background:#eef3fa;padding:28px 12px">`,
     `<tr><td align="center">`,
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;border:1px solid #dbe5f0">`,
-    `<tr><td style="padding:22px 28px 0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;font-weight:700;color:#0e1726">&#10052; Mergio</td></tr>`,
-    `<tr><td style="padding:18px 28px 8px;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.6;color:#0e1726">${content}</td></tr>`,
-    `</table>`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">`,
+    // header: Mergio on the left, GDG On Campus KNIT on the right
+    `<tr><td bgcolor="#0b1530" style="background:#0b1530;background-image:linear-gradient(135deg,#0b1530 0%,#132b5e 60%,#1f4fa8 100%);border-radius:16px 16px 0 0;padding:22px 26px">`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>`,
+    `<td valign="middle" style="${FONT}">`,
+    `<table role="presentation" cellpadding="0" cellspacing="0"><tr>`,
+    `<td valign="middle" style="padding-right:12px"><img src="${EMAIL_ASSETS}/mergio-logo.png" width="44" height="52" alt="" style="display:block;border:0"></td>`,
+    `<td valign="middle" style="${FONT}"><div style="font-size:24px;line-height:26px;font-weight:800;letter-spacing:-0.5px;color:#ffffff">MERGIO</div>`,
+    `<div style="font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.5px;color:#8ccbff;text-transform:uppercase;white-space:nowrap">Open source &middot; Winter &rsquo;26</div></td>`,
+    `</tr></table></td>`,
+    `<td valign="middle" align="right" class="m-hide"><img src="${EMAIL_ASSETS}/gdg-white.png" width="168" height="30" alt="Google Developer Groups On Campus KNIT" style="display:block;border:0;margin-left:auto"></td>`,
+    `</tr></table></td></tr>`,
+    // accent line
+    `<tr><td bgcolor="#8ccbff" style="height:3px;line-height:3px;font-size:0;background:#8ccbff;background-image:linear-gradient(90deg,#46d2be,#8ccbff,#9678ff)">&nbsp;</td></tr>`,
+    // body
+    `<tr><td bgcolor="#ffffff" class="m-pad" style="background:#ffffff;padding:30px 30px 14px;${FONT};font-size:15px;line-height:1.65;color:#14213d">${content}</td></tr>`,
+    // card footer
+    `<tr><td bgcolor="#ffffff" class="m-pad" style="background:#ffffff;border-radius:0 0 16px 16px;padding:0 30px 24px">`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="border-top:1px solid #e3eaf4;padding-top:16px;${FONT};font-size:12px;line-height:1.6;color:#5d6a7c">`,
+    `<a href="https://mergio.in" style="color:#2556c4;font-weight:700;text-decoration:none">mergio.in</a>`,
+    ` &nbsp;&middot;&nbsp; <a href="https://www.instagram.com/gdgoncampusknitsul" style="color:#5d6a7c;text-decoration:none">Instagram</a>`,
+    ` &nbsp;&middot;&nbsp; A free, month-long open-source program for students`,
+    `</td></tr></table></td></tr>`,
+    // organized by
+    `<tr><td align="center" style="padding:22px 12px 0;${FONT};font-size:11px;letter-spacing:2px;color:#7a8aa6;text-transform:uppercase">Organized by</td></tr>`,
+    `<tr><td align="center" style="padding:8px 12px 0"><img src="${EMAIL_ASSETS}/gdg-color.png" width="200" height="36" alt="Google Developer Groups On Campus KNIT" style="display:block;border:0"></td></tr>`,
     footer
-      ? `<p style="max-width:560px;margin:14px auto 0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:12px;line-height:1.5;color:#5d6a7c">${footer}</p>`
+      ? `<tr><td align="center" style="padding:16px 18px 0;${FONT};font-size:12px;line-height:1.6;color:#5d6a7c">${footer}</td></tr>`
       : "",
+    `</table>`,
     `</td></tr></table></body></html>`,
   ].join("");
 }
@@ -182,7 +215,7 @@ export function renderTemplate(
     blocksToText(body.replace(VARIABLE, (_m, name: string) => value(vars, name))),
     "",
     "—",
-    "Mergio",
+    "Mergio · mergio.in · organized by Google Developer Groups On Campus KNIT",
     ...(options.footerNote ? [options.footerNote] : []),
     ...(options.unsubscribeUrl ? [`Unsubscribe: ${options.unsubscribeUrl}`] : []),
   ].join("\n");
