@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { joinTeamAction, type JoinTeamState } from "./actions";
 
-export function JoinTeamForm() {
+export function JoinTeamForm({ defaultCode = "" }: { defaultCode?: string }) {
   const [state, formAction, pending] = useActionState<JoinTeamState, FormData>(
     joinTeamAction,
     {},
@@ -25,6 +25,7 @@ export function JoinTeamForm() {
           autoCapitalize="characters"
           spellCheck={false}
           placeholder="MRG-XXXX-XXXX"
+          defaultValue={defaultCode}
           className="font-mono tracking-widest uppercase"
           aria-describedby="code-hint"
         />
