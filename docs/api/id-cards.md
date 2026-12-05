@@ -40,3 +40,6 @@ of Maintainer (green), Mentor (purple), Contributor (blue), with a matching line
 code to real open-source projects", "Reviewing, guiding and merging contributions to my project",
 "Helping students land their first open-source pull requests"). The college tile appears only
 when the college matched our list.
+
+**Photo**: the GitHub avatar by default; people can upload their own or use initials at
+`/card-photo` (see `card-photos.md`). Image URLs carry `?v=` so caches refresh when it changes.

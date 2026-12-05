@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@repo/db";
+import { cardImage, cardPhotoSelect } from "./card-photo";
 import { siteUrl } from "./email";
 
 // Organizing Team ID cards. Organizers create codes in the console (Team); a helper signs in on
@@ -10,6 +11,8 @@ export type TeamCard = {
   name: string;
   login: string;
   image: string | null;
+  /** Changes when the card photo changes; added to image URLs so caches refresh. */
+  version: string;
   title: string;
   team: string | null;
   /** Four-digit team ID that looks random, fixed and unique per member. */
@@ -43,6 +46,7 @@ export async function getTeamCard(login: string): Promise<TeamCard | null> {
       name: true,
       githubLogin: true,
       image: true,
+      cardPhoto: cardPhotoSelect,
       teamMember: { select: { title: true, team: true, createdAt: true } },
     },
   });
@@ -53,7 +57,7 @@ export async function getTeamCard(login: string): Promise<TeamCard | null> {
   return {
     name: user.name,
     login: user.githubLogin,
-    image: user.image,
+    ...cardImage(user.image, user.cardPhoto),
     title: user.teamMember.title,
     team: user.teamMember.team,
     number: teamNumber(position),
@@ -119,5 +123,6 @@ export async function claimTeamCode(
 
 export const teamCardPageUrl = (login: string) =>
   `${siteUrl()}/team/${encodeURIComponent(login)}`;
-export const teamCardImagePath = (login: string) =>
-  `/api/v1/team-cards/${encodeURIComponent(login)}`;
+/** The card image, versioned by the photo so caches refresh; add more parameters with "&". */
+export const teamCardImagePath = (login: string, version: string) =>
+  `/api/v1/team-cards/${encodeURIComponent(login)}?v=${version}`;

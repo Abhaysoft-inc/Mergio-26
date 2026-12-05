@@ -7,7 +7,7 @@ import { getTeamCard, teamCardImagePath } from "@/lib/team-card";
 export async function TeamCardPanel({ login }: { login: string | null }) {
   const card = login ? await getTeamCard(login) : null;
   if (!card) return null;
-  const image = teamCardImagePath(card.login);
+  const image = teamCardImagePath(card.login, card.version);
 
   return (
     <Section title="Organizing team card" icon="award" className="mb-4">
@@ -35,13 +35,16 @@ export async function TeamCardPanel({ login }: { login: string | null }) {
           <div className="mt-4 flex flex-wrap gap-2">
             <a
               className="btn btn-primary btn-sm"
-              href={`${image}?download=1`}
+              href={`${image}&download=1`}
               download
             >
               Download
             </a>
             <Link className="btn btn-ghost btn-sm" href={`/team/${card.login}`}>
               Open &amp; share
+            </Link>
+            <Link className="btn btn-ghost btn-sm" href="/card-photo">
+              Change photo
             </Link>
           </div>
         </div>
