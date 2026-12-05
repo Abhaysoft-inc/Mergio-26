@@ -166,7 +166,7 @@ export function CollegePicker({
             <button
               type="button"
               aria-label="Clear college"
-              className="rounded px-1.5 py-0.5 text-xs text-(color:--muted) hover:text-(color:--text)"
+              className="cursor-pointer rounded border-0 bg-transparent px-1.5 py-0.5 text-sm text-(color:--muted) hover:text-(color:--text)"
               onClick={() => {
                 setText("");
                 setPicked(null);
@@ -179,7 +179,7 @@ export function CollegePicker({
           <button
             type="button"
             aria-label="Toggle college list"
-            className="rounded px-1.5 py-0.5 text-xs text-(color:--muted) hover:text-(color:--text)"
+            className="cursor-pointer rounded border-0 bg-transparent px-1.5 py-0.5 text-sm text-(color:--muted) hover:text-(color:--text)"
             onClick={() => setOpen((prev) => !prev)}
           >
             ▾
