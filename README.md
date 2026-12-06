@@ -1,3 +1,8 @@
+<div align="center">
+  <img src="./assets/mergio-banner.jpeg"
+       width="100%"
+       alt="Mergio Welcome Banner">
+</div>
 # Mergio
 
 > **A Nationwide Open-Source Initiative Presented by Google Developer Groups (GDG) on Campus — KNIT Sultanpur, Uttar Pradesh**
