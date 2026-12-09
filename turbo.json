@@ -61,6 +61,12 @@
         "^db:generate"
       ]
     },
+    "test": {
+      "dependsOn": [
+        "^build",
+        "^db:generate"
+      ]
+    },
     "dev": {
       "cache": false,
       "persistent": true,
