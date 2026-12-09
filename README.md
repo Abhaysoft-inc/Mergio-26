@@ -261,10 +261,13 @@ All project workflows can be triggered from the monorepo root:
 | `pnpm build` | Compile and build all applications and packages |
 | `pnpm lint` | Execute ESLint verification across workspaces |
 | `pnpm check-types` | Run TypeScript type checks across workspaces |
+| `pnpm test` | Run the unit tests across all workspaces |
 | `pnpm format` | Enforce code formatting with Prettier |
 | `pnpm db:migrate` | Apply schema migrations in development |
 | `pnpm db:generate` | Rebuild Prisma client types |
+| `pnpm db:push` | Push the Prisma schema to the database without creating a migration |
 | `pnpm db:studio` | Launch Prisma Studio database inspector at `http://localhost:5555` |
+| `pnpm export:registrations` | Write every registration to CSV on stdout |
 
 ---
 
